@@ -1,0 +1,30 @@
+---
+title: Signed invoices
+description: Create a wallet-signed invoice link, and check one you received.
+---
+
+### Create an invoice
+
+1. Open [Create invoice](https://setlora.pages.dev/invoice) and fill in the details.
+2. Connect the EVM wallet **you want to be paid into**, on the Portaldot network shown on the page, and sign. Signing is free and moves no funds.
+3. Copy the link and send it to your client. Setlora keeps no copy, so save the link.
+
+Setting a client wallet means only that wallet can add the invoice to a batch in Setlora. The smart contract itself does not enforce it.
+
+### Pay an invoice
+
+1. Open the link. Setlora checks the signature before showing any details.
+2. **Confirm the wallet address with the supplier** using contact details you already had.
+3. Add it to your batch, then review and pay as usual. Adding it pays nothing.
+
+If a signed row's amount or recipient is changed, Setlora stops the payment until you restore it or remove the row.
+
+### What a signature does and does not prove
+
+- It proves the payout wallet approved that exact amount, invoice ID, token, network and Setlora contract.
+- It does **not** prove who owns the wallet. Anyone can sign an invoice using any business name.
+- It does not stop a supplier from issuing the same bill twice under different IDs.
+- A signed invoice cannot be revoked. Issue a new one and tell your client to ignore the old link.
+- Smart-contract wallets cannot sign invoices yet.
+- Anyone with the link can read it. The details are in the part of the link that browsers do not send to the server.
+- Signed copies are saved in the payer's browser. Clearing site data removes the change protection, though not the row's contents.

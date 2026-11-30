@@ -18,6 +18,7 @@ export default defineConfig({
         ] },
         { label: 'Use Setlora', items: [
           { slug: 'send-payments' },
+          { slug: 'signed-invoices' },
           { slug: 'verify-payment' },
           { slug: 'check-recipient' },
           { slug: 'wallets-and-testnet' },

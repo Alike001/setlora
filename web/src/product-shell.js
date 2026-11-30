@@ -37,6 +37,7 @@
 
       <div class="sidebar-label">TOOLS</div>
       <nav class="sidebar-nav">
+        <a href="/invoice.html">Create an invoice</a>
         <a href="/proof.html">Verify a payment</a>
         <a href="/native.html">Check a recipient</a>
         <a href="/docs/">Documentation</a>
@@ -53,6 +54,7 @@
       <a href="#overview" data-view="overview">Overview</a>
       <a href="#pay" data-view="pay">New payment</a>
       <a href="#history" data-view="history">History</a>
+      <a href="/invoice.html">Create invoice</a>
       <a href="/proof.html">Verify payment</a>
       <a href="/native.html">Check recipient</a>
       <a href="/docs/">Docs</a>

@@ -69,6 +69,7 @@ jobs:
             web/dist/index.html \
             web/dist/app.html \
             web/dist/proof.html \
+            web/dist/invoice.html \
             web/dist/native.html \
             web/dist/docs/index.html \
             web/dist/docs/how-to-test/index.html \
