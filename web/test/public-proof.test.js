@@ -23,7 +23,7 @@ test('extracts exact invoice and total from a legitimate contract receipt', () =
   assert.equal(result.payer.toLowerCase(), payer.toLowerCase());
   assert.equal(result.total, 100000n);
   assert.equal(result.items.length, 1);
-  assert.equal(result.items[0].invoice, 1001n);
+  assert.equal(result.items[0].invoice, '1001');
 });
 test('ignores other-contract logs and checks only configured Setlora contract', () => {
   const unrelated = log('InvoiceSettled', [payer, 999n, recipient, 500n], recipient);

@@ -1,6 +1,6 @@
 // CSV import intentionally restricted to four plaintext columns.
 // Quoted fields and escaped quotation marks are supported.
-export function parseCsv(source) {
+export function parseCsv(source, max = 10) {
   const lines = []; let row = []; let field = ''; let quoted = false; let closedQuote = false;
   const text = String(source).replace(/^\uFEFF/, '');
   for (let i = 0; i < text.length; i++) {
@@ -35,7 +35,7 @@ export function parseCsv(source) {
     throw new Error('CSV headers must include invoice,recipient,amount');
   }
   if (lines.length === 0) throw new Error('CSV contains no invoice rows');
-  if (lines.length > 10) throw new Error('Maximum 10 invoices per batch');
+  if (lines.length > max) throw new Error(`Maximum ${max} invoices per batch`);
   return lines.map((cells, idx) => {
     if (cells.length !== header.length) throw new Error(`CSV row ${idx + 2} has the wrong number of columns`);
     const obj = Object.fromEntries(header.map((k, i) => [k, cells[i]]));

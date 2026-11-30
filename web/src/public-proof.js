@@ -1,10 +1,12 @@
 import { ethers } from 'ethers';
-import { MAX_INVOICES } from './invoice.js';
+import { PROTOCOLS } from './protocol.js';
 import { validRecoveryHash } from './recovery.js';
 
 // Recover expected invoice instructions ONLY from logs emitted by the configured
 // Setlora contract. Nothing on this path can request a wallet or submit payment.
-export function extractBatchFromReceipt(receipt, contract, iface) {
+export function extractBatchFromReceipt(receipt, contract, iface, { version = 1, token = null } = {}) {
+  const protocol = PROTOCOLS[version];
+  const trusted = value => token == null || String(value ?? '').toLowerCase() === token.toLowerCase();
   if (!receipt || !ethers.isAddress(contract) ||
       String(receipt.to ?? '').toLowerCase() !== contract.toLowerCase() ||
       !ethers.isAddress(String(receipt.from ?? ''))) {
@@ -21,26 +23,26 @@ export function extractBatchFromReceipt(receipt, contract, iface) {
     catch { throw new Error('An unrecognized Setlora contract event was encountered.'); }
     if (!event) throw new Error('An unrecognized Setlora contract event was encountered.');
     if (event.name === 'InvoiceSettled') {
-      const id = BigInt(event.args.invoiceNumber);
-      const amount = BigInt(event.args.amount);
-      const recipient = String(event.args.recipient);
-      if (id <= 0n || amount <= 0n || !ethers.isAddress(recipient) ||
-          recipient.toLowerCase() === ethers.ZeroAddress.toLowerCase() ||
-          String(event.args.payer).toLowerCase() !== payer.toLowerCase() ||
-          seen.has(id.toString())) throw new Error('Invalid or repeated invoice event.');
-      seen.add(id.toString());
-      invoices.push({ invoice: id, recipient, amount });
+      const item = protocol.invoice(event.args);
+      if (!trusted(item.token)) throw new Error('This payment used a token that Setlora does not recognize.');
+      if (BigInt(item.invoice.match(/\d+$/)[0]) <= 0n || item.amount <= 0n || !ethers.isAddress(item.recipient) ||
+          item.recipient.toLowerCase() === ethers.ZeroAddress.toLowerCase() ||
+          item.payer.toLowerCase() !== payer.toLowerCase() ||
+          seen.has(item.invoice)) throw new Error('Invalid or repeated invoice event.');
+      seen.add(item.invoice);
+      invoices.push({ invoice: item.invoice, recipient: item.recipient, amount: item.amount });
     } else if (event.name === 'BatchSettled') {
       batches.push(event);
     } else {
       throw new Error('Unexpected Setlora contract event.');
     }
   }
-  if (invoices.length < 1 || invoices.length > MAX_INVOICES || batches.length !== 1) {
-    throw new Error('Receipt does not contain exactly one valid batch with 1–10 invoices.');
+  if (invoices.length < 1 || invoices.length > protocol.max || batches.length !== 1) {
+    throw new Error(`Receipt does not contain exactly one valid batch with 1–${protocol.max} invoices.`);
   }
   const batch = batches[0];
   const total = invoices.reduce((sum, item) => sum + item.amount, 0n);
+  if (!trusted(protocol.batch(batch.args).token)) throw new Error('This payment used a token that Setlora does not recognize.');
   if (String(batch.args.payer).toLowerCase() !== payer.toLowerCase() ||
       BigInt(batch.args.count) !== BigInt(invoices.length) ||
       BigInt(batch.args.total) !== total) {
@@ -55,35 +57,30 @@ export async function verifyPublicPayment(value) {
 
   // Dynamic import keeps the pure evidence parser unit-testable in Node without
   // requiring Vite's import.meta.env at test time.
-  const [{ read, batchRead, tokenRead, verifySettlement }, config] = await Promise.all([
+  const [{ read, assertDeployment, deploymentFor, verifySettlement }, config] = await Promise.all([
     import('./chain.js'), import('./config.js')
   ]);
-  if (!batchRead || !ethers.isAddress(config.CONTRACT_ADDRESS)) {
-    throw new Error('Setlora testnet settlement contract is not configured.');
-  }
   const currentChain = await read.send('eth_chainId', []);
   if (BigInt(currentChain) !== config.CHAIN_ID) throw new Error('RPC returned the wrong network.');
-  const [code, actualToken, decimals] = await Promise.all([
-    read.getCode(config.CONTRACT_ADDRESS), batchRead.token(), tokenRead.decimals()
-  ]);
-  if (code === '0x' || actualToken.toLowerCase() !== config.TOKEN.toLowerCase() ||
-      BigInt(decimals) !== 6n) throw new Error('The deployed contract or pUSD token does not match the expected testnet configuration.');
-
   const receipt = await read.getTransactionReceipt(hash);
   if (!receipt) throw new Error('Transaction receipt is unavailable. Nothing has been verified. Retry later.');
   if (String(receipt.hash || '').toLowerCase() !== hash.toLowerCase()) {
     throw new Error('The RPC returned a different transaction hash.');
   }
+  // Only the configured contract or the published V1 testnet contract is accepted.
+  const deployment = deploymentFor(receipt.to);
+  if (!deployment) throw new Error('This transaction was not sent to a known Setlora contract.');
+  await assertDeployment(deployment);
   if (receipt.status !== 1 && receipt.status !== 1n) {
     throw new Error('No successful Setlora settlement receipt was found for this transaction.');
   }
-
-  const intent = extractBatchFromReceipt(receipt, config.CONTRACT_ADDRESS, batchRead.interface);
-  // REUSE the same checks as the payment workspace: receipt + exact event match
-  // + canonical block + settlement flags, with transaction calldata if available.
-  const verification = await verifySettlement(hash, intent.payer, intent.items);
+  const intent = extractBatchFromReceipt(receipt, deployment.address, deployment.protocol.iface,
+    { version: deployment.protocol.version, token: deployment.eventToken });
+  // REUSE the same checks as the payment workspace: finality + receipt + exact
+  // event match + canonical block + settlement flags.
+  const verification = await verifySettlement(hash, intent.payer, intent.items, null, deployment);
   return {
-    hash, contract: config.CONTRACT_ADDRESS,
+    hash, contract: deployment.address, asset: deployment.asset,
     blockNumber: receipt.blockNumber,
     payer: intent.payer, items: intent.items, total: intent.total,
     status: verification.status, reason: verification.reason

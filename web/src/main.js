@@ -1,9 +1,11 @@
 import './product-shell.js';
 import { ethers } from 'ethers';
-import { TOKEN, RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX } from './config.js';
-import { validateInvoices, MAX_INVOICES, parseUnitsExact } from './invoice.js';
+import { RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX, NETWORK_NAME, IS_TESTNET, PROTOCOL, ASSET } from './config.js';
+import { validateInvoices, parseReference } from './invoice.js';
+import { PROTOCOLS } from './protocol.js';
+import { applyAssetLabel } from './asset-label.js';
 import { parseCsv } from './csv.js';
-import { connect, restoreWallet, assertActiveWallet, batchRead, readWallet, checkAlreadySettled, approveExactAmount, sendBatch, verifySettlement, recoverHistoricalSettlement, preflightRecipients, preflightWholeBatch } from './chain.js';
+import { connect, restoreWallet, assertActiveWallet, batchRead, deploymentFor, readWallet, checkAlreadySettled, approveExactAmount, sendBatch, verifySettlement, recoverHistoricalSettlement, preflightRecipients, preflightWholeBatch } from './chain.js';
 import { isUnresolved, makeVerifiedReceipt, isWalletRejection, attachRecoveredHash } from './status.js';
 import { recoveryActionState } from './recovery.js';
 import { draftStorageKey, loadDraft, saveDraft, hasDraftContent, EMPTY_ROW } from './draft.js';
@@ -14,6 +16,12 @@ import { walletState, releaseWalletState } from './wallet-network.js';
 import { switchWalletNetwork, explainNetworkSwitchError } from './wallet-network-switch.js';
 
 const $ = id => document.getElementById(id);
+const MAX_INVOICES = PROTOCOLS[PROTOCOL].max;
+// Amounts are entered at the ledger's precision (POT has 14 decimals), then
+// scaled to the EVM's base units (18).
+const checkBatch = input => validateInvoices(input, ethers.isAddress, ASSET.inputDecimals,
+  { protocol: PROTOCOL, scale: 10n ** BigInt(ASSET.decimals - ASSET.inputDecimals) });
+const receiptOptions = { testnet: IS_TESTNET, protocol: PROTOCOL, asset: ASSET };
 let rows = [{ ...EMPTY_ROW }];
 let session = null;
 let review = null;
@@ -38,7 +46,7 @@ let attemptingRestore = false;
 let historicalVerified = null; // only verified by fresh read-only RPC during this session
 
 function shorten(s) { return s ? `${s.slice(0, 6)}…${s.slice(-4)}` : '—'; }
-function amountText(amount) { return ethers.formatUnits(amount, 6); }
+function amountText(amount) { return ethers.formatUnits(amount, ASSET.decimals); }
 function currentDraftKey() {
   if (!session || !sessionReady || !ethers.isAddress(CONTRACT_ADDRESS)) return null;
   return draftStorageKey(CHAIN_ID, CONTRACT_ADDRESS, session.address);
@@ -48,7 +56,7 @@ function persistDraft() {
   const key = currentDraftKey();
   if (!key) { draftStatus('Connect wallet to save drafts.'); return; }
   try {
-    const saved = saveDraft(localStorage, key, rows);
+    const saved = saveDraft(localStorage, key, rows, MAX_INVOICES);
     draftStatus(saved ? 'Draft saved on this browser.' : 'No draft saved.');
   } catch {
     draftStatus('Draft could not be saved. Export a CSV backup.');
@@ -57,7 +65,7 @@ function persistDraft() {
 function restoreDraftForWallet() {
   const key = currentDraftKey();
   if (!key) return;
-  const stored = loadDraft(localStorage, key);
+  const stored = loadDraft(localStorage, key, MAX_INVOICES);
   if (stored && hasDraftContent(stored) && !hasDraftContent(rows)) {
     rows = stored;
     renderRows();
@@ -135,7 +143,7 @@ function buttons() {
   $('approve').disabled = busy || !review || !sessionReady || !session || allowance >= review.total || tokenBalance < review.total || isUnresolved(last);
   $('settle').disabled = busy || !review || !sessionReady || !session || allowance < review.total || tokenBalance < review.total || isUnresolved(last);
   $('approve').textContent = review && allowance >= review.total
-    ? 'Token approval already sufficient ✓'
+    ? (ASSET.native ? 'No approval needed for ' + ASSET.symbol : 'Token approval already sufficient ✓')
     : '1. Approve exact token amount';
   $('settle').textContent = review && allowance >= review.total
     ? 'Confirm batch payment'
@@ -162,9 +170,9 @@ function buttons() {
 function updateSummary() {
   $('count').textContent = String(rows.length);
   try {
-    const validated = validateInvoices(rows, ethers.isAddress);
-    $('total').innerHTML = `${amountText(validated.total)} <small>pUSD</small>`;
-  } catch { $('total').innerHTML = `— <small>pUSD</small>`; }
+    const validated = checkBatch(rows);
+    $('total').innerHTML = `${amountText(validated.total)} <small>${ASSET.symbol}</small>`;
+  } catch { $('total').innerHTML = `— <small>${ASSET.symbol}</small>`; }
 }
 function resetReview() {
   review = null;
@@ -185,7 +193,7 @@ function renderRecipientChecks(result) {
     title.textContent = `Invoice #${check.invoice} · ${shorten(check.recipient)}`;
     const description = document.createElement('span');
     description.textContent = check.status === 'ready'
-      ? 'Recipient can receive this simulated pUSD transfer.' : check.message;
+      ? `Recipient can receive this simulated ${ASSET.symbol} transfer.` : check.message;
     row.append(title, description);
     if (check.status === 'blocked' || check.status === 'ready') {
       const actions = document.createElement('div');
@@ -199,7 +207,8 @@ function renderRecipientChecks(result) {
         if (busy) return;
         const index = rows.findIndex(item => {
           try {
-            return BigInt(String(item.invoice).trim()) === BigInt(check.invoice);
+            return PROTOCOL === 2 ? parseReference(item.invoice).id === check.invoice
+              : BigInt(String(item.invoice).trim()) === BigInt(check.invoice);
           } catch {
             return false;
           }
@@ -207,7 +216,7 @@ function renderRecipientChecks(result) {
         if (index < 0) return;
         const invoiceRow = $('invoice-rows').querySelectorAll('tr')[index];
         const field = /minimum|funds/i.test(check.message || '')
-          ? 'input[aria-label^="pUSD amount"]'
+          ? 'input[aria-label*=" amount for row"]'
           : 'input[aria-label^="Recipient wallet"]';
         const target = invoiceRow?.querySelector(field);
         // The invoice editor now lives on a separate preparation screen.
@@ -235,7 +244,7 @@ function renderRecipientChecks(result) {
   if (!result.ready) {
     const help = document.createElement('p');
     help.className = 'readiness-help';
-    help.textContent = 'Check the affected recipient on Portaldot V3. Non-sufficient pUSD may require a native account, but do not send tPOT solely because a displayed balance is zero. After resolving the issue, click Review batch again.';
+    help.textContent = 'Check the affected recipient on Portaldot V3. Non-sufficient assets may require a native account, but do not send tPOT solely because a displayed balance is zero. After resolving the issue, click Review batch again.';
     const link = document.createElement('a');
     link.href = 'https://node-console.portaldot.dev/#/runtime';
     link.target = '_blank'; link.rel = 'noopener noreferrer';
@@ -250,7 +259,7 @@ function renderReviewItems(batch) {
   for (const item of batch.items) {
     const entry = document.createElement('div'); entry.className = 'review-item';
     const id = document.createElement('span'); id.textContent = `Invoice #${item.invoice} → ${shorten(item.recipient)}`;
-    const amount = document.createElement('strong'); amount.textContent = `${amountText(item.amount)} pUSD`;
+    const amount = document.createElement('strong'); amount.textContent = `${amountText(item.amount)} ${ASSET.symbol}`;
     entry.append(id, amount); container.append(entry);
   }
 }
@@ -259,9 +268,9 @@ function renderRows() {
   rows.forEach((item, idx) => {
     const tr = document.createElement('tr');
     const schema = [
-      ['invoice', '1', 'numeric', 'Invoice number'],
+      ['invoice', PROTOCOL === 2 ? 'ACME-2026-001' : '1', PROTOCOL === 2 ? 'text' : 'numeric', 'Invoice number'],
       ['recipient', '0x…', 'text', 'Recipient wallet'],
-      ['amount', '0.00', 'decimal', 'pUSD amount'],
+      ['amount', '0.00', 'decimal', `${ASSET.symbol} amount`],
       ['note', 'Optional note', 'text', 'Optional description']
     ];
     for (const [key, placeholder, inputMode, title] of schema) {
@@ -279,7 +288,7 @@ function renderRows() {
       label.textContent = {
         invoice: 'Invoice number',
         recipient: 'Recipient wallet address',
-        amount: 'Amount (pUSD)',
+        amount: `Amount (${ASSET.symbol})`,
         note: 'Payment reference (optional)'
       }[key];
 
@@ -322,12 +331,12 @@ function renderHistoryDetail(record = null, message = '') {
   }
   const heading=document.createElement('h3'); heading.textContent='Payment completed'; panel.append(heading);
   const overview=document.createElement('p'); overview.className='history-overview';
-  overview.textContent=`${record.items.length} recipient(s) · ${amountText(totalHistoryAmount(record))} pUSD`;
+  overview.textContent=`${record.items.length} recipient(s) · ${amountText(totalHistoryAmount(record))} ${ASSET.symbol}`;
   panel.append(overview);
   for (const item of record.items) {
     const line=document.createElement('div'); line.className='history-invoice';
     const invoice=document.createElement('span'); invoice.textContent=`Invoice #${item.invoice} · ${shorten(item.recipient)}`;
-    const amount=document.createElement('strong'); amount.textContent=`${amountText(item.amount)} pUSD`;
+    const amount=document.createElement('strong'); amount.textContent=`${amountText(item.amount)} ${ASSET.symbol}`;
     line.append(invoice,amount); panel.append(line);
   }
   const hash=document.createElement('code'); hash.className='history-fullhash'; hash.textContent=record.hash;
@@ -360,7 +369,7 @@ function renderHistory() {
   for (const record of records) {
     const entry=document.createElement('div'); entry.className='history-entry';
     const info=document.createElement('div');
-    const label=document.createElement('strong'); label.textContent=`${amountText(totalHistoryAmount(record))} pUSD · ${record.items.length} recipients`;
+    const label=document.createElement('strong'); label.textContent=`${amountText(totalHistoryAmount(record))} ${ASSET.symbol} · ${record.items.length} recipients`;
     const subtitle=document.createElement('span'); subtitle.className='small-note';
     subtitle.textContent=`${shorten(record.hash)} · saved on this browser`;
     info.append(label,subtitle);
@@ -382,7 +391,7 @@ async function recheckHistory(hash) {
   renderHistoryDetail(null,'Rechecking this payment on Portaldot V3. Nothing will be sent.');
   setBusy(true);
   try {
-    const items=record.items.map(x=>({invoice:BigInt(x.invoice),recipient:x.recipient,amount:BigInt(x.amount)}));
+    const items=record.items.map(x=>({invoice:String(x.invoice),recipient:x.recipient,amount:BigInt(x.amount)}));
     const result=await verifySettlement(record.hash, record.payer, items, snapshot.provider);
     assertSession(snapshot,version);
     if (result.status !== 'confirmed') throw new Error(`Payment cannot be verified right now: ${result.reason}`);
@@ -402,7 +411,7 @@ async function recheckHistory(hash) {
 function exportHistoryReceipt() {
   if (!historicalVerified || !sessionReady || !session || historicalVerified.payer.toLowerCase()!==session.address.toLowerCase()) return;
   try {
-    const receipt=makeVerifiedReceipt(historicalVerified, CHAIN_ID, CONTRACT_ADDRESS);
+    const receipt=makeVerifiedReceipt(historicalVerified, CHAIN_ID, CONTRACT_ADDRESS, receiptOptions);
     const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download=`setlora-receipt-${historicalVerified.hash.slice(2,10)}.json`;
     document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
@@ -494,8 +503,8 @@ async function loadBalances(snapshot = session, version = sessionVersion) {
   if (session !== snapshot || sessionVersion !== version) throw new Error('Wallet changed while reading balances.');
   tokenBalance = data.balance ?? 0n;
   allowance = data.allowance ?? 0n;
-  $('balance').textContent = data.configured ? `${amountText(tokenBalance)} pUSD` : 'Unconfigured';
-  $('allowance').textContent = data.configured ? `${amountText(allowance)} pUSD` : 'Unconfigured';
+  $('balance').textContent = data.configured ? `${amountText(tokenBalance)} ${ASSET.symbol}` : 'Unconfigured';
+  $('allowance').textContent = data.configured ? `${amountText(allowance)} ${ASSET.symbol}` : 'Unconfigured';
   buttons();
   return data;
 }
@@ -530,7 +539,7 @@ function onWalletIdentityChanged() {
     buttons();
     setMessage($('network-status'), identity.chainId === CHAIN_ID
       ? 'Portaldot V3 detected. Reconnect your wallet and review before paying.'
-      : 'Wrong network detected. Switch to Portaldot V3 Testnet, then reconnect.', 'warn');
+      : `Wrong network detected. Switch to ${NETWORK_NAME}, then reconnect.`, 'warn');
   }).catch(error => {
     if (sessionVersion === version && connectedProvider === provider && error.code !== 'WALLET_STATE_CHANGED') {
       networkCanSwitch = hasWrongWalletNetwork(error);
@@ -613,7 +622,7 @@ async function connectClick(choice, { selectAccount = false, previousAddress = n
     if (sessionVersion !== version) return;
     session = next;
     connectedChoice = choice;
-    setMessage($('network-status'), 'Loading your pUSD balance…');
+    setMessage($('network-status'), `Loading your ${ASSET.symbol} balance…`);
     const status = await loadBalances(next, version);
     await assertActiveWallet(next.wallet, next.address, next.provider);
     if (sessionVersion !== version || session !== next) return;
@@ -639,7 +648,7 @@ async function connectClick(choice, { selectAccount = false, previousAddress = n
       if (wrongNetwork) {
         setMessage($('network-status'), error.code === 'WALLET_ACCOUNT_UNAUTHORIZED'
           ? 'Wrong network detected. Switch to Portaldot V3, then reconnect to grant account access.'
-          : 'Wrong network detected. Switch to Portaldot V3 Testnet, then reconnect.', 'warn');
+          : `Wrong network detected. Switch to ${NETWORK_NAME}, then reconnect.`, 'warn');
       } else showError(error, $('network-status'));
     }
   } finally {
@@ -675,7 +684,7 @@ async function reviewClick() {
   review = null; renderReviewItems(null);
   setBusy(true);
   try {
-    const batch = validateInvoices(rows, ethers.isAddress);
+    const batch = checkBatch(rows);
     if (!session) {
       review = null;
       renderReviewItems(batch);
@@ -692,6 +701,11 @@ async function reviewClick() {
       setMessage($('review-status'), 'Wallet connection is not ready. Check the network status before paying.', 'warn');
       return;
     }
+    if (PROTOCOL === 2) {
+      const refused = [session.address, CONTRACT_ADDRESS, ASSET.address].map(x => x.toLowerCase());
+      const own = batch.items.find(x => refused.includes(x.recipient.toLowerCase()));
+      if (own) throw new Error(`Invoice ${own.invoice}: you cannot pay your own wallet, the Setlora contract or the token contract.`);
+    }
     if (isUnresolved(last)) throw new Error('The last settlement is unresolved or mismatched. Recheck its transaction evidence before making another payment.');
     if (!batchRead) { review = null; renderReviewItems(batch); setMessage($('review-status'), 'Invoice values are valid, but the Setlora contract is not deployed/configured. PREVIEW ONLY — no settlement possible.', 'warn'); return; }
     const snapshot = session, version = sessionVersion;
@@ -704,7 +718,7 @@ async function reviewClick() {
     const already = await checkAlreadySettled(snapshot.address, batch.items);
     assertSession(snapshot, version);
     if (already.length) throw new Error(`Already settled for this payer: invoice ${already.join(', ')}. No payment submitted.`);
-    setMessage($('review-status'), 'Checking whether each recipient can receive pUSD…');
+    setMessage($('review-status'), `Checking whether each recipient can receive ${ASSET.symbol}…`);
     const readiness = await preflightRecipients(snapshot.address, batch.items);
     assertSession(snapshot, version);
     renderRecipientChecks(readiness);
@@ -720,10 +734,10 @@ async function reviewClick() {
     review = batch;
     renderReviewItems(batch);
     if (tokenBalance < batch.total) {
-      setMessage($('review-status'), `Ready for review, but pUSD balance is insufficient: need ${amountText(batch.total)}, have ${amountText(tokenBalance)}. No wallet action is available.`, 'warn');
+      setMessage($('review-status'), `Ready for review, but ${ASSET.symbol} balance is insufficient: need ${amountText(batch.total)}, have ${amountText(tokenBalance)}. No wallet action is available.`, 'warn');
     } else if (allowance < batch.total) {
-      setMessage($('review-status'), `Recipient checks passed. Approve exactly ${amountText(batch.total)} pUSD in your wallet, then confirm the payment. Approval alone does not pay recipients.`, 'good');
-    } else setMessage($('review-status'), `Ready for explicit settlement approval: ${batch.items.length} invoices, ${amountText(batch.total)} pUSD.`, 'good');
+      setMessage($('review-status'), `Recipient checks passed. Approve exactly ${amountText(batch.total)} ${ASSET.symbol} in your wallet, then confirm the payment. Approval alone does not pay recipients.`, 'good');
+    } else setMessage($('review-status'), `Ready for explicit settlement approval: ${batch.items.length} invoices, ${amountText(batch.total)} ${ASSET.symbol}.`, 'good');
     window.location.hash = '#review';
   } catch (e) {
     review = null;
@@ -759,7 +773,7 @@ async function approveClick() {
     const readiness = await preflightRecipients(snapshot.address, batch.items);
     assertSession(snapshot, version);
     renderRecipientChecks(readiness);
-    if (!readiness.ready) throw new Error('A recipient is not ready to receive pUSD. Resolve the issue and review the batch again. No approval submitted.');
+    if (!readiness.ready) throw new Error('A recipient is not ready to receive this asset. Resolve the issue and review the batch again. No approval submitted.');
     await assertPaymentWallet(snapshot, version);
     assertSession(snapshot, version);
     const tx = await approveExactAmount(snapshot.wallet, batch.total, snapshot.address, snapshot.provider);
@@ -814,6 +828,9 @@ async function settleClick() {
     hash = tx.hash;
     saveTx({ ...attempt, hash, status: 'unknown', message: 'Broadcast submitted. Verify receipt before any retry.' });
     await checkTxClick();
+    // Background only: payment stays blocked by the unresolved record, but the
+    // rest of the workspace must not freeze while the block is finalized.
+    void followSettlement(snapshot, version);
   } catch (e) {
     if (!openedWallet || (openedWallet && !hash && isWalletRejection(e))) {
       // The request never reached the wallet, or was explicitly rejected.
@@ -831,15 +848,28 @@ async function settleClick() {
     }
   } finally { setBusy(false); }
 }
+// After broadcasting, keep checking (read-only) until the block is finalized.
+let awaitingVerification = false;
+async function followSettlement(snapshot, version) {
+  for (let attempt = 0; attempt < 30; ++attempt) {
+    if (last?.status !== 'unknown' || !awaitingVerification || !activeSession(snapshot, version)) return;
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    if (last?.status !== 'unknown' || !activeSession(snapshot, version)) return;
+    await checkTxClick();
+  }
+}
 async function checkTxClick() {
+  awaitingVerification = false;
   last = last || savedTx();
   if (!last?.hash || !ownsSavedTransaction()) return;
   const record = last;
   try {
     if (!last.payer || !last.items?.length) throw new Error('Missing verification snapshot; inspect transaction manually.');
-    if ((last.chainId && last.chainId !== String(CHAIN_ID)) || (last.contract && last.contract.toLowerCase() !== CONTRACT_ADDRESS.toLowerCase())) throw new Error('Saved transaction was created for a different chain or contract.');
-    const items = last.items.map(x=>({invoice:BigInt(x.invoice),recipient:x.recipient,amount:BigInt(x.amount)}));
-    const result = await verifySettlement(last.hash, last.payer, items, session?.provider);
+    const deployment = deploymentFor(last.contract || CONTRACT_ADDRESS);
+    if ((last.chainId && last.chainId !== String(CHAIN_ID)) || !deployment) throw new Error('Saved transaction was created for a different chain or contract.');
+    const items = last.items.map(x=>({invoice:String(x.invoice),recipient:x.recipient,amount:BigInt(x.amount)}));
+    const result = await verifySettlement(last.hash, last.payer, items, session?.provider, deployment);
+    awaitingVerification = !result.receipt || Boolean(result.awaitingFinality);
     if (last !== record) return; // An intervening operation replaced this record.
     saveTx({...record, status:result.status, message:result.reason, checkedAt:new Date().toISOString()});
     if (session && result.status === 'confirmed' && ownsSavedTransaction()) {
@@ -1027,14 +1057,14 @@ $('copy-wallet').addEventListener('click', async () => {
   $('wallet-menu').open = false;
 });
 $('download-template').addEventListener('click', () => {
-  const csv = 'invoice,recipient,amount,note\n1,0xREPLACE_WITH_RECIPIENT,1.00,Optional note\n';
+  const csv = 'invoice,recipient,amount,note\n' + (PROTOCOL === 2 ? 'ACME-2026-001' : '1') + ',0xREPLACE_WITH_RECIPIENT,1.00,Optional note\n';
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = 'setlora-invoices-template.csv'; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 });
 $('history-export').addEventListener('click', exportHistoryReceipt);
 $('export-receipt').addEventListener('click', () => {
   try {
-    const receipt = makeVerifiedReceipt(last, CHAIN_ID, CONTRACT_ADDRESS);
+    const receipt = makeVerifiedReceipt(last, CHAIN_ID, CONTRACT_ADDRESS, receiptOptions);
     const url = URL.createObjectURL(new Blob([JSON.stringify(receipt, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = `setlora-receipt-${last.hash.slice(2,10)}.json`; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   } catch (e) { showError(e, $('transaction-status')); }
@@ -1060,7 +1090,7 @@ $('import-csv').addEventListener('click', () => {
 });
 $('csvfile').addEventListener('change', async e => {
   try { const file=e.target.files?.[0]; if (!file) return; if (file.size > 150000) throw new Error('CSV must be smaller than 150 KB');
-    rows = parseCsv(await file.text()); renderRows(); resetReview(); persistDraft(); }
+    rows = parseCsv(await file.text(), MAX_INVOICES); renderRows(); resetReview(); persistDraft(); }
   catch(err) { showError(err); } finally { e.target.value=''; }
 });
 $('review').addEventListener('click', reviewClick);
@@ -1104,6 +1134,8 @@ $('restore-hash').addEventListener('click', async () => {
   } finally { setBusy(false); }
 });
 
+applyAssetLabel(document.body, ASSET.symbol);
+$('max-invoices').textContent = String(MAX_INVOICES);
 last=savedTx(); renderRows(); renderHistory(); draftStatus('Connect wallet to restore saved drafts.'); renderReviewItems(null); updateTxBox(); buttons();
 if (!CONTRACT_ADDRESS) setMessage($('network-status'),'PREVIEW MODE — Setlora contract address has not been configured. No transactions can be signed.', 'warn');
 else if (!ethers.isAddress(CONTRACT_ADDRESS)) setMessage($('network-status'),'Invalid contract address in environment configuration. Settlement disabled.', 'danger');

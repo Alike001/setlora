@@ -1,4 +1,5 @@
-import { MAX_INVOICES, UINT256_MAX } from './invoice.js';
+import { UINT256_MAX } from './invoice.js';
+import { PROTOCOLS } from './protocol.js';
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 export function validRecoveryHash(value) {
@@ -27,7 +28,7 @@ export function recoveryActionState({ inputHash, record, ownsRecord, connected, 
 // itself a verification snapshot, and it must never authorize a payment.
 // The strict calldata equality is checked against ABI-reencoded inputs by caller.
 export function recoverySnapshot({ hash, transaction, parsed, encodedData,
-  payer, contract, chainId, isAddress }) {
+  payer, contract, chainId, isAddress, version = 1, token = null, native = false }) {
   const cleanHash = String(hash ?? '').trim();
   if (!validRecoveryHash(cleanHash)) throw new Error('Enter a valid 0x-prefixed transaction hash (64 hex characters).');
   if (!transaction || typeof transaction.data !== 'string') {
@@ -45,35 +46,37 @@ export function recoverySnapshot({ hash, transaction, parsed, encodedData,
   if (transaction.chainId == null || BigInt(transaction.chainId) !== BigInt(chainId)) {
     throw new Error('This transaction belongs to a different or unverified network.');
   }
-  if (BigInt(transaction.value ?? 0n) !== 0n) {
-    throw new Error('This transaction transferred native tokens; it is not a standard Setlora batch.');
-  }
-  if (parsed?.signature !== 'settle(uint256[],address[],uint256[])') {
+  const protocol = PROTOCOLS[version];
+  if (parsed?.signature !== protocol.iface.getFunction('settle').format('sighash')) {
     throw new Error('This transaction did not call Setlora batch settlement.');
   }
   if (typeof encodedData !== 'string' || transaction.data.toLowerCase() !== encodedData.toLowerCase()) {
     throw new Error('Transaction calldata cannot be validated against the Setlora batch ABI.');
   }
-  const [numbers, recipients, amounts] = parsed.args || [];
-  if (!Array.isArray(numbers) || !Array.isArray(recipients) || !Array.isArray(amounts)
-      || numbers.length < 1 || numbers.length > MAX_INVOICES
-      || numbers.length !== recipients.length || numbers.length !== amounts.length) {
-    throw new Error('The transaction has an invalid batch size or mismatched invoice arrays.');
+  let call;
+  try { call = protocol.decodeCall(parsed.args || []); }
+  catch (error) { throw new Error(`The transaction has an invalid batch size or mismatched invoice arrays. ${error.message}`); }
+  if (call.items.length < 1 || call.items.length > protocol.max) {
+    throw new Error('The transaction has an invalid batch size.');
+  }
+  if (token != null && String(call.token ?? '').toLowerCase() !== token.toLowerCase()) {
+    throw new Error('This transaction paid with a different token than the one Setlora trusts.');
   }
   const seen = new Set();
-  const items = numbers.map((number, i) => {
-    const invoice = BigInt(number), amount = BigInt(amounts[i]);
-    const recipient = String(recipients[i]);
-    if (invoice <= 0n || invoice > UINT256_MAX || seen.has(invoice.toString())) {
+  const items = call.items.map(item => {
+    if (BigInt(item.invoice.match(/\d+$/)[0]) <= 0n || seen.has(item.invoice)) {
       throw new Error('Invalid or duplicate invoice number in historical transaction.');
     }
-    seen.add(invoice.toString());
-    if (amount <= 0n || amount > UINT256_MAX || !isAddress(recipient)
-        || /^0x0{40}$/i.test(recipient)) {
+    seen.add(item.invoice);
+    if (item.amount <= 0n || item.amount > UINT256_MAX || !isAddress(item.recipient)
+        || /^0x0{40}$/i.test(item.recipient)) {
       throw new Error('Invalid recipient or amount in historical transaction.');
     }
-    return { invoice: invoice.toString(), recipient, amount: amount.toString() };
+    return { invoice: item.invoice, recipient: item.recipient, amount: item.amount.toString() };
   });
+  if (BigInt(transaction.value ?? 0n) !== protocol.value(items, native)) {
+    throw new Error('This transaction transferred native tokens that do not match a Setlora batch.');
+  }
   return {
     hash: cleanHash, chainId: String(chainId), contract, payer,
     items, status: 'unknown',
