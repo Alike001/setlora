@@ -1,9 +1,9 @@
 import './product-shell.js';
 import { ethers } from 'ethers';
-import { RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX, NETWORK_NAME, IS_TESTNET, PROTOCOL, ASSET } from './config.js';
+import { CONFIG, assertBatchCap, RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX, NETWORK_NAME, IS_TESTNET, PROTOCOL, ASSET } from './config.js';
 import { validateInvoices, parseReference } from './invoice.js';
 import { PROTOCOLS } from './protocol.js';
-import { INBOX_KEY, decodeInvoice, assertPayable, addInvoiceRow, signedState, readSigned, saveSigned, dropSigned } from './signed-invoice.js';
+import { INBOX_KEY, decodeInvoice, assertPayable, addInvoiceRow, signedState, suspectedRenames, readSigned, saveSigned, dropSigned } from './signed-invoice.js';
 import { applyAssetLabel } from './asset-label.js';
 import { parseCsv } from './csv.js';
 import { connect, restoreWallet, assertActiveWallet, batchRead, deploymentFor, readWallet, checkAlreadySettled, approveExactAmount, sendBatch, verifySettlement, recoverHistoricalSettlement, preflightRecipients, preflightWholeBatch } from './chain.js';
@@ -20,8 +20,12 @@ const $ = id => document.getElementById(id);
 const MAX_INVOICES = PROTOCOLS[PROTOCOL].max;
 // Amounts are entered at the ledger's precision (POT has 14 decimals), then
 // scaled to the EVM's base units (18).
-const checkBatch = input => validateInvoices(input, ethers.isAddress, ASSET.inputDecimals,
-  { protocol: PROTOCOL, scale: 10n ** BigInt(ASSET.decimals - ASSET.inputDecimals) });
+const checkBatch = input => {
+  const batch = validateInvoices(input, ethers.isAddress, ASSET.inputDecimals,
+    { protocol: PROTOCOL, scale: 10n ** BigInt(ASSET.decimals - ASSET.inputDecimals) });
+  assertBatchCap(batch.total, CONFIG);
+  return batch;
+};
 const invoiceContext = { chainId: CHAIN_ID, contract: CONTRACT_ADDRESS, protocol: PROTOCOL, asset: ASSET };
 const receiptOptions = { testnet: IS_TESTNET, protocol: PROTOCOL, asset: ASSET };
 let rows = [{ ...EMPTY_ROW }];
@@ -112,10 +116,18 @@ function announceInvoiceInbox() {
 function signedInvoices() {
   return session && sessionReady ? readSigned(localStorage, invoiceContext, session.address) : [];
 }
-// Only a deliberate removal of the row forgets the supplier's signed terms.
-function forgetSigned(value) {
+// Only a deliberate removal of the row forgets the supplier's signed terms, also
+// when the row's ID was edited first (otherwise it could block that supplier forever).
+function forgetSigned(row) {
   if (!session || !sessionReady) return;
-  try { dropSigned(localStorage, invoiceContext, session.address, parseReference(value).id); } catch { /* Not a signed invoice. */ }
+  const drop = id => { try { dropSigned(localStorage, invoiceContext, session.address, id); } catch { /* Storage unavailable. */ } };
+  try { drop(parseReference(row.invoice).id); } catch { /* Not a valid invoice ID. */ }
+  try {
+    const { items } = checkBatch([row]);
+    suspectedRenames(items, signedInvoices()).forEach(({ original }) => {
+      if (!rows.some(other => { try { return parseReference(other.invoice).id === original.invoice; } catch { return false; } })) drop(original.invoice);
+    });
+  } catch { /* Incomplete row. */ }
 }
 function assertSignedTerms(batch) {
   const signed = signedInvoices();
@@ -341,7 +353,7 @@ function renderRows() {
     const del = document.createElement('td');
     const button = document.createElement('button'); button.type = 'button'; button.className = 'delete'; button.textContent = 'Remove';
     button.setAttribute('aria-label', `Remove invoice ${idx + 1}`); button.disabled = busy;
-    button.addEventListener('click', () => { forgetSigned(rows[idx].invoice); rows.splice(idx, 1); if (!rows.length) rows.push({ ...EMPTY_ROW }); renderRows(); resetReview(); persistDraft(); });
+    button.addEventListener('click', () => { forgetSigned(rows[idx]); rows.splice(idx, 1); if (!rows.length) rows.push({ ...EMPTY_ROW }); renderRows(); resetReview(); persistDraft(); });
     del.append(button); tr.append(del); tbody.append(tr);
   });
   updateSummary(); buttons();
@@ -760,6 +772,14 @@ async function reviewClick() {
     const data = await loadBalances(snapshot, version);
     assertSession(snapshot, version);
     if (!data.configured) throw new Error('Contract is not configured.');
+    const renames = suspectedRenames(batch.items, signedInvoices());
+    if (renames.length) {
+      // A signed invoice that is already paid is no obstacle to a similar new bill.
+      const paid = await checkAlreadySettled(snapshot.address, renames.map(r => r.original));
+      assertSession(snapshot, version);
+      const open = renames.find(r => !paid.includes(r.original.invoice));
+      if (open) throw new Error(`Invoice ${open.item.invoice} pays the same amount to the same wallet as signed invoice ${open.original.invoice}, which is unpaid. Restore that ID. If this really is a different bill, remove the row and enter it again.`);
+    }
     const already = await checkAlreadySettled(snapshot.address, batch.items);
     assertSession(snapshot, version);
     if (already.length) throw new Error(`Already settled for this payer: invoice ${already.join(', ')}. No payment submitted.`);
@@ -1128,7 +1148,7 @@ $('confirm-clear-draft').addEventListener('click', () => {
   draftDialog.close('confirmed');
   const key = currentDraftKey();
   if (key) { try { localStorage.removeItem(key); } catch { /* No write access */ } }
-  rows.forEach(row => forgetSigned(row.invoice));
+  rows.forEach(forgetSigned);
   rows = [{ ...EMPTY_ROW }]; renderRows(); resetReview();
   draftStatus(key ? 'Draft cleared from this browser.' : 'Entries cleared. Connect to save drafts.');
   $('clear-draft').focus();

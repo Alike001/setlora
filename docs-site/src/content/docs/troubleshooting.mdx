@@ -27,6 +27,14 @@ History is stored locally for the payer, site origin, network and contract. It d
 
 A timeout is not the same as a failed transfer. Do **not** resubmit the payment blindly. Inspect wallet activity and use the verifier or recovery flow to recheck the original transaction.
 
+### Waiting for the network to finalize
+
+Your payment is in a block that is not final yet. Setlora keeps checking for about 90 seconds; after that, recheck the transaction. **Do not pay again.**
+
+### Invoice no longer matches what the supplier signed
+
+A signed row was changed. Restore the signed details. If it really is a different bill, remove the row and enter it again.
+
 ### Can I use native addresses for a batch?
 
 Not yet. Current batch settlement requires EVM `0x...` recipients. Native `5...` addresses are used only with the read-only account checker.

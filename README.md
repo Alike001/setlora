@@ -68,13 +68,13 @@ To pay with your own wallet you need testnet gas and test pUSD. Follow the [gett
 | Check | Result | What it covers |
 | --- | --- | --- |
 | Contract tests | 24 passing | V1 and V2, including 5 fuzz tests at 1,000 runs each |
-| App unit tests | 141 passing | Validation, finality, signatures, recovery, network settings |
+| App unit tests | 143 passing | Validation, finality, signatures, recovery, network settings |
 | V2 in Chrome | Passed | 50 ERC-20 and 50 native payments on a local chain, with a simulated wallet |
 | Signed invoices in Chrome | Passed | Creation to confirmed payment, tampered links and edited rows, on a local chain |
 | V2 on the Portaldot testnet runtime | Simulated | 50 pUSD and 50 native payments through `eth_call`; nothing was broadcast |
 | V1 on testnet | Real | The settlement above |
 
-CI runs the contract and unit tests and builds the site on every pull request. The browser checks are run by hand. The tables record results from November 30, 2026. Signed invoices and V2 have not been tested with every wallet, and none of this replaces an audit.
+CI runs the contract, unit and browser tests and builds the site on every pull request. The tables record results from November 30, 2026. Signed invoices and V2 have not been tested with every wallet, and none of this replaces an audit.
 
 ## Known limits
 
@@ -85,7 +85,7 @@ CI runs the contract and unit tests and builds the site on every pull request. T
 - **An RPC timeout is not a failed payment.** Verify before paying again.
 - EVM recipients only. Native SS58 payouts and smart-contract wallet invoices are not supported. Tokens that charge transfer fees are not supported.
 
-Full analysis: [threat model](docs/THREAT-MODEL.md) (covers V1) and [V2 limits](docs/V2-MAINNET.md#known-limits).
+Full analysis: [threat model](docs/THREAT-MODEL.md) and [V2 limits](docs/V2-MAINNET.md#known-limits).
 
 ## Run it locally
 
@@ -105,6 +105,7 @@ Then open the address Vite prints, followed by `/app.html`. Other commands, each
 (cd web && npm test)              # app unit tests
 (cd web && npm run build:site)    # app and documentation
 (cd contracts && forge test)      # contract tests
+(cd web && npm run test:e2e)      # browser tests on a local chain (needs Foundry and Chrome)
 ```
 
 `.env.local` holds public settings only. Never put a private key in it.

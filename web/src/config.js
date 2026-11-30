@@ -30,7 +30,23 @@ export function resolveConfig(values) {
         decimals: Number(values.VITE_TOKEN_DECIMALS || network.decimals) };
   if (!native) asset.inputDecimals = asset.decimals;
   return { ...network, id, protocol, asset, rpc: values.VITE_RPC_URL || network.rpc,
-    contract: values.VITE_SETLORA_CONTRACT_ADDRESS || '' };
+    contract: values.VITE_SETLORA_CONTRACT_ADDRESS || '', maxTotal: values.VITE_MAX_BATCH_TOTAL || '' };
+}
+
+// Optional launch limit, in whole asset units. It guards honest mistakes in this app
+// only: the contract does not enforce it. A malformed limit must stop payments.
+export function batchCap({ maxTotal, asset }) {
+  if (maxTotal === '') return null;
+  const match = /^(\d{1,30})(?:\.(\d{1,18}))?$/.exec(maxTotal);
+  const fraction = match?.[2] ?? '';
+  if (!match || fraction.length > asset.decimals) throw new Error('VITE_MAX_BATCH_TOTAL is invalid. Payment is disabled.');
+  const cap = BigInt(match[1] + fraction.padEnd(asset.decimals, '0'));
+  if (cap <= 0n) throw new Error('VITE_MAX_BATCH_TOTAL is invalid. Payment is disabled.');
+  return cap;
+}
+export function assertBatchCap(total, config) {
+  const cap = batchCap(config);
+  if (cap !== null && total > cap) throw new Error(`This batch is over the current limit of ${config.maxTotal} ${config.asset.symbol}. Split it into smaller batches.`);
 }
 
 // Reasons a live build must be refused (used by vite.config.js and unit tests).
@@ -42,6 +58,8 @@ export function liveConfigProblems(config) {
   if (/test/i.test(config.rpc)) problems.push('VITE_RPC_URL looks like a testnet endpoint.');
   if (!address.test(config.contract)) problems.push('VITE_SETLORA_CONTRACT_ADDRESS is missing or invalid.');
   if (config.contract.toLowerCase() === LEGACY_V1_CONTRACT) problems.push('The contract is the V1 testnet deployment.');
+  try { if (batchCap(config) === null) problems.push('VITE_MAX_BATCH_TOTAL is required.'); }
+  catch (error) { problems.push(error.message); }
   if (!config.asset.native && (!address.test(config.asset.address) || !config.asset.symbol
     || !Number.isInteger(config.asset.decimals) || config.asset.decimals < 1 || config.asset.decimals > 18)) {
     problems.push('Set VITE_SETLORA_ASSET=native, or the official token address, symbol and decimals.');

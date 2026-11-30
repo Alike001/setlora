@@ -19,7 +19,7 @@ Use the documented [three-recipient example](/docs/how-to-test/) if you do not h
 
 ### How to interpret the result
 
-- **Verified:** on-chain receipt, invoice events, batch total and payer-specific settlement flags match the expected Setlora contract.
+- **Verified:** finalized block, on-chain receipt, invoice events, batch total and payer-specific settlement flags match the expected Setlora contract.
 - **Not verified / mismatch:** required evidence is missing or inconsistent. Do not present the payment as complete.
 - **Unavailable / unknown:** the chain or RPC could not provide enough information. An outage is not evidence that the payment failed; do not blindly resend it.
 
