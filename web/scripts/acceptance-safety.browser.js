@@ -28,6 +28,7 @@ async (page) => {
   await context.route('**/src/chain.js*', route => route.fulfill({ contentType: 'application/javascript', body: `
     const s = () => window.__safety;
     export const batchRead = {};
+    export const deploymentFor = () => ({});
     export const read = {};
     export async function connect(provider) { return { wallet: {}, provider, address: (await provider.request({ method: 'eth_requestAccounts' }))[0] }; }
     export async function restoreWallet(provider, address) { return {wallet:{},provider,address}; }

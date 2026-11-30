@@ -74,7 +74,7 @@ export function releaseWalletState(provider) { states.get(provider)?.dispose(); 
 
 export function assertWalletIdentity(identity, chainId, address = null) {
   if (identity.chainId !== BigInt(chainId)) {
-    throw Object.assign(new Error('Wallet is on the wrong network. Select Portaldot V3 Testnet in your wallet, then reconnect.'), {
+    throw Object.assign(new Error('Wallet is on the wrong network. Select the Portaldot V3 network shown on this page in your wallet, then reconnect.'), {
       code: 'WALLET_WRONG_NETWORK', chainId: identity.chainId,
     });
   }

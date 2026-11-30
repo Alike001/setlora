@@ -3,7 +3,7 @@ export const UNRESOLVED_STATUSES = new Set(['signing', 'unknown', 'mismatch']);
 export function isUnresolved(record) {
   return Boolean(record && UNRESOLVED_STATUSES.has(record.status));
 }
-export function makeVerifiedReceipt(record, chainId, contractAddress) {
+export function makeVerifiedReceipt(record, chainId, contractAddress, { testnet = true, protocol = 1, asset = { address: null, symbol: 'pUSD', decimals: 6 } } = {}) {
   if (!record || record.status !== 'confirmed' || !/^0x[\da-fA-F]{64}$/.test(record.hash || '')) {
     throw new Error('A confirmed onchain transaction is required before exporting a receipt');
   }
@@ -17,12 +17,13 @@ export function makeVerifiedReceipt(record, chainId, contractAddress) {
     throw new Error('Saved transaction belongs to a different contract');
   }
   return {
-    schema: 'setlora.testnet.receipt.v1',
-    warning: 'Testnet only. Independently verify this transaction and contract onchain; a local export is not an independent attestation.',
+    schema: `setlora.${testnet ? 'testnet' : 'live'}.receipt.v${protocol}`,
+    warning: (testnet ? 'Testnet only. ' : '') + 'Independently verify this transaction and contract onchain; a local export is not an independent attestation.',
     chainId: String(chainId), contract: contractAddress,
     transactionHash: record.hash, payer: record.payer, status: 'confirmed',
-    invoices: record.items.map(item => ({ invoiceNumber: String(item.invoice), recipient: item.recipient, amountBaseUnits: String(item.amount), tokenDecimals: 6 })),
-    verification: 'Receipt status + exact InvoiceSettled events + BatchSettled totals + payer settlement flags were checked by the app',
+    invoices: record.items.map(item => ({ invoiceNumber: String(item.invoice), recipient: item.recipient, amountBaseUnits: String(item.amount), tokenDecimals: asset.decimals })),
+    ...(protocol === 2 ? { token: asset.address, tokenSymbol: asset.symbol } : {}),
+    verification: 'Finalized block + receipt status + exact InvoiceSettled events + BatchSettled totals + payer settlement flags were checked by the app',
   };
 }
 
@@ -69,7 +70,7 @@ export function matchesTransactionIntent(tx, payer, contract, calldata, chainId)
 // this batch's result, even without transaction calldata retrieval.
 // A FAILED receipt cannot safely clear an attempt without matching calldata.
 export function assessSettlementProof({ receipt, transaction, hash, payer, contract, expectedData,
-  chainId, block, invoiceEvents, batchEvent, items, settled }) {
+  chainId, block, invoiceEvents, batchEvent, items, settled, token = null, finalized }) {
   if (transaction && !matchesTransactionIntent(transaction, payer, contract, expectedData, chainId)) {
     return { status: 'mismatch', reason: 'Transaction details differ from the saved payment. Do not retry.' };
   }
@@ -82,6 +83,15 @@ export function assessSettlementProof({ receipt, transaction, hash, payer, contr
   if (!block || !receipt.blockHash || String(block.hash || '').toLowerCase() !== receipt.blockHash.toLowerCase()) {
     return { status: 'unknown', reason: 'Receipt block could not be independently matched to its chain block.' };
   }
+  // "Included" is not "final" on Portaldot: an unfinalized block can still be
+  // replaced. Neither success nor failure (which unlocks a retry) may precede it.
+  if (finalized == null || receipt.blockNumber == null) {
+    return { status: 'unknown', reason: 'Block finality could not be checked. Do not submit again.' };
+  }
+  if (BigInt(receipt.blockNumber) > BigInt(finalized)) {
+    return { status: 'unknown', awaitingFinality: true,
+      reason: `Included in block ${receipt.blockNumber}. Waiting for the network to finalize it. Do not submit again.` };
+  }
   if (receipt.status !== 1 && receipt.status !== 1n && receipt.status !== '0x1') {
     if (receipt.status === 0 || receipt.status === 0n || receipt.status === '0x0') {
       if (!transaction) return { status: 'unknown', reason: 'A failed receipt was found, but transaction calldata is unavailable. Do not retry.' };
@@ -89,14 +99,18 @@ export function assessSettlementProof({ receipt, transaction, hash, payer, contr
     }
     return { status: 'unknown', reason: 'Receipt does not have a recognized success status.' };
   }
+  const sameToken = event => token == null || String(event?.token ?? '').toLowerCase() === token.toLowerCase();
+  if (!invoiceEvents.every(sameToken) || !sameToken(batchEvent)) {
+    return { status: 'mismatch', reason: 'Payment used a different token than the one Setlora trusts. Do not treat it as paid.' };
+  }
   if (!matchesSettlementEvents(invoiceEvents, payer, items)
     || !batchEvent || String(batchEvent.payer).toLowerCase() !== payer.toLowerCase()
     || BigInt(batchEvent.count) !== BigInt(items.length)
     || BigInt(batchEvent.total) !== items.reduce((sum, item) => sum + BigInt(item.amount), 0n)) {
     return { status: 'mismatch', reason: 'Receipt succeeded, but its invoice events or batch total do not match.' };
   }
-  const paid = new Set(settled.map(id => BigInt(id).toString()));
-  if (items.some(item => !paid.has(BigInt(item.invoice).toString()))) {
+  const paid = new Set(settled.map(id => String(id)));
+  if (items.some(item => !paid.has(String(item.invoice)))) {
     return { status: 'unknown', reason: 'Exact receipt events were found, but settlement flags are not fully confirmed.' };
   }
   return { status: 'confirmed', reason: `Verified receipt and exact events for ${items.length} invoices, batch total and on-chain flags${transaction ? '.' : ' (the RPC did not return transaction calldata).'} ` .trim() };

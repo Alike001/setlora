@@ -9,8 +9,8 @@ export function draftStorageKey(chainId, contract, address) {
 export function hasDraftContent(rows) {
   return Array.isArray(rows) && rows.some(row => ['invoice', 'recipient', 'amount', 'note'].some(field => String(row?.[field] ?? '').trim()));
 }
-export function sanitizedDraftRows(rows) {
-  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 10) return null;
+export function sanitizedDraftRows(rows, max = 10) {
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > max) return null;
   const output = [];
   for (const row of rows) {
     if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
@@ -24,17 +24,17 @@ export function sanitizedDraftRows(rows) {
   }
   return output;
 }
-export function loadDraft(storage, key) {
+export function loadDraft(storage, key, max = 10) {
   try {
     const saved = storage.getItem(key);
     if (!saved) return null;
     const result = JSON.parse(saved);
     if (result?.version !== 1) return null;
-    return sanitizedDraftRows(result.rows);
+    return sanitizedDraftRows(result.rows, max);
   } catch { return null; }
 }
-export function saveDraft(storage, key, rows) {
-  const clean = sanitizedDraftRows(rows);
+export function saveDraft(storage, key, rows, max = 10) {
+  const clean = sanitizedDraftRows(rows, max);
   if (!clean) throw new Error('Draft rows failed validation');
   if (!hasDraftContent(clean)) { storage.removeItem(key); return false; }
   storage.setItem(key, JSON.stringify({ version: 1, rows: clean }));

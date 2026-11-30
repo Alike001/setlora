@@ -20,10 +20,11 @@ function clearResult() {
   latestVerifiedHash = null;
 }
 function showProof(proof) {
+  $('proof-token').textContent = `${proof.asset.symbol} · ${proof.asset.decimals} decimals`;
   $('proof-payer').textContent = proof.payer;
   $('proof-contract').textContent = proof.contract;
   $('proof-block').textContent = String(proof.blockNumber);
-  $('proof-total').textContent = ethers.formatUnits(proof.total, 6) + ' pUSD';
+  $('proof-total').textContent = ethers.formatUnits(proof.total, proof.asset.decimals) + ' ' + proof.asset.symbol;
   $('result-state').textContent = proof.status === 'confirmed' ? 'Verified' : 'Not verified';
   $('result-state').className = proof.status === 'confirmed' ? 'success-pill' : 'warning-pill';
   $('proof-detail').textContent = proof.reason;
@@ -36,7 +37,7 @@ function showProof(proof) {
     const id = document.createElement('strong'); id.textContent = 'Invoice #' + item.invoice;
     const addr = document.createElement('code'); addr.textContent = item.recipient;
     info.append(id, addr);
-    const amount = document.createElement('strong'); amount.textContent = ethers.formatUnits(item.amount, 6) + ' pUSD';
+    const amount = document.createElement('strong'); amount.textContent = ethers.formatUnits(item.amount, proof.asset.decimals) + ' ' + proof.asset.symbol;
     row.append(info, amount); list.append(row);
   }
   latestVerifiedHash = proof.status === 'confirmed' ? proof.hash : null;
@@ -46,7 +47,7 @@ function showProof(proof) {
 async function runCheck() {
   clearResult();
   submit.disabled = true; example.disabled = true;
-  setStatus('Reading Portaldot testnet receipt, events, block and settlement flags…');
+  setStatus('Reading the Portaldot receipt, events, finalized block and settlement flags…');
   try {
     const proof = await verifyPublicPayment(input.value);
     showProof(proof);
