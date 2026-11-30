@@ -3,6 +3,7 @@ import { ethers } from 'ethers';
 import { RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX, NETWORK_NAME, IS_TESTNET, PROTOCOL, ASSET } from './config.js';
 import { validateInvoices, parseReference } from './invoice.js';
 import { PROTOCOLS } from './protocol.js';
+import { INBOX_KEY, decodeInvoice, assertPayable, addInvoiceRow, signedState, readSigned, saveSigned, dropSigned } from './signed-invoice.js';
 import { applyAssetLabel } from './asset-label.js';
 import { parseCsv } from './csv.js';
 import { connect, restoreWallet, assertActiveWallet, batchRead, deploymentFor, readWallet, checkAlreadySettled, approveExactAmount, sendBatch, verifySettlement, recoverHistoricalSettlement, preflightRecipients, preflightWholeBatch } from './chain.js';
@@ -21,6 +22,7 @@ const MAX_INVOICES = PROTOCOLS[PROTOCOL].max;
 // scaled to the EVM's base units (18).
 const checkBatch = input => validateInvoices(input, ethers.isAddress, ASSET.inputDecimals,
   { protocol: PROTOCOL, scale: 10n ** BigInt(ASSET.decimals - ASSET.inputDecimals) });
+const invoiceContext = { chainId: CHAIN_ID, contract: CONTRACT_ADDRESS, protocol: PROTOCOL, asset: ASSET };
 const receiptOptions = { testnet: IS_TESTNET, protocol: PROTOCOL, asset: ASSET };
 let rows = [{ ...EMPTY_ROW }];
 let session = null;
@@ -82,6 +84,46 @@ function restoreDraftForWallet() {
   persistDraft();
 }
 
+// An invoice opened from a link waits here until its payer has connected and their
+// saved draft is restored, so it can never overwrite that draft. The link is verified again.
+function consumeInvoiceInbox() {
+  let link = null;
+  try { link = sessionStorage.getItem(INBOX_KEY); } catch { return; }
+  if (!link || !session || !sessionReady) return;
+  let invoice;
+  try { ({ invoice } = decodeInvoice(link, invoiceContext)); }
+  catch (error) { sessionStorage.removeItem(INBOX_KEY); showError(error); return; }
+  // Kept for later: the user may simply have connected the wrong wallet.
+  try { assertPayable(invoice, session.address); }
+  catch (error) { showError(error); return; }
+  sessionStorage.removeItem(INBOX_KEY);
+  try {
+    const next = addInvoiceRow(rows, invoice, ASSET, MAX_INVOICES);
+    saveSigned(localStorage, invoiceContext, session.address, link);
+    rows = next; renderRows(); resetReview(); persistDraft();
+    setMessage($('review-status'), `Added signed invoice ${invoice.invoice} from ${shorten(invoice.supplier)}. Review the batch before paying.`, 'good');
+  } catch (error) { showError(error); }
+}
+function announceInvoiceInbox() {
+  try {
+    if (sessionStorage.getItem(INBOX_KEY)) setMessage($('review-status'), 'Connect your paying wallet to add the invoice you opened.', 'warn');
+  } catch { /* Storage unavailable: nothing is waiting. */ }
+}
+function signedInvoices() {
+  return session && sessionReady ? readSigned(localStorage, invoiceContext, session.address) : [];
+}
+// Only a deliberate removal of the row forgets the supplier's signed terms.
+function forgetSigned(value) {
+  if (!session || !sessionReady) return;
+  try { dropSigned(localStorage, invoiceContext, session.address, parseReference(value).id); } catch { /* Not a signed invoice. */ }
+}
+function assertSignedTerms(batch) {
+  const signed = signedInvoices();
+  for (const item of batch.items) {
+    const { state, invoice } = signedState(item, signed);
+    if (state === 'changed') throw new Error(`Invoice ${item.invoice} no longer matches what the supplier signed: ${amountText(invoice.amount)} ${ASSET.symbol} to ${invoice.supplier}. Restore those details, or remove the row and enter it again.`);
+  }
+}
 function setMessage(el, message, level = 'muted') {
   el.className = `message ${level}`;
   el.textContent = message;
@@ -256,9 +298,10 @@ function renderReviewItems(batch) {
   const container = $('review-items');
   container.replaceChildren();
   if (!batch) return;
+  const signed = signedInvoices();
   for (const item of batch.items) {
     const entry = document.createElement('div'); entry.className = 'review-item';
-    const id = document.createElement('span'); id.textContent = `Invoice #${item.invoice} → ${shorten(item.recipient)}`;
+    const id = document.createElement('span'); id.textContent = `Invoice #${item.invoice} → ${shorten(item.recipient)}${signedState(item, signed).state === 'signed' ? ' · ✓ signed by this wallet' : ''}`;
     const amount = document.createElement('strong'); amount.textContent = `${amountText(item.amount)} ${ASSET.symbol}`;
     entry.append(id, amount); container.append(entry);
   }
@@ -298,7 +341,7 @@ function renderRows() {
     const del = document.createElement('td');
     const button = document.createElement('button'); button.type = 'button'; button.className = 'delete'; button.textContent = 'Remove';
     button.setAttribute('aria-label', `Remove invoice ${idx + 1}`); button.disabled = busy;
-    button.addEventListener('click', () => { rows.splice(idx, 1); if (!rows.length) rows.push({ ...EMPTY_ROW }); renderRows(); resetReview(); persistDraft(); });
+    button.addEventListener('click', () => { forgetSigned(rows[idx].invoice); rows.splice(idx, 1); if (!rows.length) rows.push({ ...EMPTY_ROW }); renderRows(); resetReview(); persistDraft(); });
     del.append(button); tr.append(del); tbody.append(tr);
   });
   updateSummary(); buttons();
@@ -639,6 +682,7 @@ async function connectClick(choice, { selectAccount = false, previousAddress = n
     } else if (status.configured) setMessage($('network-status'), `Connected ${shorten(next.address)} · Portaldot V3 · contract ${shorten(CONTRACT_ADDRESS)}`, 'good');
     else setMessage($('network-status'), 'Contract not configured. Payment actions are disabled.', 'warn');
     setMessage($('review-status'), 'Wallet connected. Review invoices again to verify payment readiness.');
+    consumeInvoiceInbox();
     if (ownsSavedTransaction() && last?.hash) await checkTxClick();
   } catch (error) {
     if (sessionVersion === version) {
@@ -701,6 +745,7 @@ async function reviewClick() {
       setMessage($('review-status'), 'Wallet connection is not ready. Check the network status before paying.', 'warn');
       return;
     }
+    assertSignedTerms(batch);
     if (PROTOCOL === 2) {
       const refused = [session.address, CONTRACT_ADDRESS, ASSET.address].map(x => x.toLowerCase());
       const own = batch.items.find(x => refused.includes(x.recipient.toLowerCase()));
@@ -768,6 +813,7 @@ async function approveClick() {
   try {
     await assertPaymentWallet(snapshot, version);
     assertSession(snapshot, version);
+    assertSignedTerms(batch);
     if (await checkAlreadySettled(snapshot.address, batch.items).then(x => x.length)) throw new Error('One or more invoices are already settled; review again.');
     assertSession(snapshot, version);
     const readiness = await preflightRecipients(snapshot.address, batch.items);
@@ -801,6 +847,7 @@ async function settleClick() {
     await loadBalances(snapshot, version);
     assertSession(snapshot, version);
     if (tokenBalance < batch.total || allowance < batch.total) throw new Error('Insufficient balance or allowance. Review again.');
+    assertSignedTerms(batch);
     const already = await checkAlreadySettled(snapshot.address, batch.items);
     assertSession(snapshot, version);
     if (already.length) throw new Error(`Already settled: ${already.join(', ')}. Do not retry.`);
@@ -940,6 +987,7 @@ async function tryRestoreWallet() {
       setMessage($('network-status'), 'Contract configuration needs attention. Payment actions are disabled.', 'warn');
     }
     setMessage($('review-status'), 'Wallet restored. Review your invoices again before approving or settling.');
+    consumeInvoiceInbox();
     if (window.location.hash === '#review') window.location.hash = '#pay';
     // Receipt recovery uses read-only RPC queries and never authorizes payment.
     if (ownsSavedTransaction() && last?.hash) await checkTxClick();
@@ -1080,6 +1128,7 @@ $('confirm-clear-draft').addEventListener('click', () => {
   draftDialog.close('confirmed');
   const key = currentDraftKey();
   if (key) { try { localStorage.removeItem(key); } catch { /* No write access */ } }
+  rows.forEach(row => forgetSigned(row.invoice));
   rows = [{ ...EMPTY_ROW }]; renderRows(); resetReview();
   draftStatus(key ? 'Draft cleared from this browser.' : 'Entries cleared. Connect to save drafts.');
   $('clear-draft').focus();
@@ -1140,3 +1189,4 @@ last=savedTx(); renderRows(); renderHistory(); draftStatus('Connect wallet to re
 if (!CONTRACT_ADDRESS) setMessage($('network-status'),'PREVIEW MODE — Setlora contract address has not been configured. No transactions can be signed.', 'warn');
 else if (!ethers.isAddress(CONTRACT_ADDRESS)) setMessage($('network-status'),'Invalid contract address in environment configuration. Settlement disabled.', 'danger');
 else setMessage($('network-status'),`Contract configured: ${shorten(CONTRACT_ADDRESS)}. Connect a wallet to verify it on Portaldot V3.`, 'muted');
+announceInvoiceInbox();

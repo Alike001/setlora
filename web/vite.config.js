@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { resolveConfig, liveConfigProblems } from './src/config.js';
 
-const pages = ['index', 'app', 'native', 'proof'];
+const pages = ['index', 'app', 'native', 'proof', 'invoice'];
 // A mainnet build must never ship with missing settings or testnet wording.
 // The checks run on `vite build` only, and the live network is always opt-in.
 function assertLiveBuild(mode) {
