@@ -17,3 +17,5 @@ web/.env
 web/.env.local
 
 web-backup-*/
+
+web/.playwright-mcp/

@@ -8,14 +8,17 @@
     "build": "vite build",
     "build:site": "npm ci --prefix ../docs-site && npm run build --prefix ../docs-site && vite build && node scripts/bundle-docs.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test"
+    "test": "node --test",
+    "test:e2e": "node e2e/flow.mjs",
+    "test:acceptance": "node e2e/acceptance.mjs"
   },
   "dependencies": {
-    "ethers": "^6.13.5",
     "@polkadot/api": "17.0.2",
-    "@polkadot/util-crypto": "14.0.3"
+    "@polkadot/util-crypto": "14.0.3",
+    "ethers": "^6.13.5"
   },
   "devDependencies": {
+    "playwright-core": "1.65.1",
     "vite": "^6.0.5"
   }
 }

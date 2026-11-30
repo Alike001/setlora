@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ethers } from 'ethers';
 import { parseReference, validateInvoices } from '../src/invoice.js';
 import { PROTOCOLS } from '../src/protocol.js';
-import { resolveConfig, liveConfigProblems } from '../src/config.js';
+import { resolveConfig, liveConfigProblems, assertBatchCap } from '../src/config.js';
 import { parseCsv } from '../src/csv.js';
 import { recoverySnapshot } from '../src/recovery.js';
 import { extractBatchFromReceipt } from '../src/public-proof.js';
@@ -59,11 +59,13 @@ test('V2 recovery rejects wrong tokens, wrong value and non-canonical IDs', () =
 });
 test('public proof refuses a settlement made with a worthless look-alike token', () => {
   const log = (name, args) => ({ address: C, ...v2.iface.encodeEventLog(name, args) });
-  const receipt = token => ({ from: A, to: C, logs: [
-    log('InvoiceSettled', [A, B, token, ethers.encodeBytes32String('ACME-'), 7n, 5n]), log('BatchSettled', [A, token, 1n, 5n])] });
-  const run = token => extractBatchFromReceipt(receipt(token), C, v2.iface, { version: 2, token: T });
+  const receipt = (token, batchToken = token) => ({ from: A, to: C, logs: [
+    log('InvoiceSettled', [A, B, token, ethers.encodeBytes32String('ACME-'), 7n, 5n]), log('BatchSettled', [A, batchToken, 1n, 5n])] });
+  const run = (...tokens) => extractBatchFromReceipt(receipt(...tokens), C, v2.iface, { version: 2, token: T });
   assert.equal(run(T).items[0].invoice, 'ACME-7');
   assert.throws(() => run(B), /does not recognize/);
+  assert.throws(() => run(B, T), /does not recognize/);
+  assert.throws(() => run(T, B), /does not recognize/);
 });
 test('history accepts canonical V2 records only', () => {
   const rec = invoice => ({ status: 'confirmed', hash: H, contract: C, payer: A, chainId: '1', items: [{ invoice, recipient: B, amount: '5' }] });
@@ -76,12 +78,21 @@ test('testnet stays the default; live has no testnet fallback', () => {
   const live = resolveConfig({ VITE_SETLORA_NETWORK: 'live' });
   assert.deepEqual([live.chainId, live.rpc, live.contract, live.asset.address, live.protocol], [780780777n, '', '', '', 2]);
   assert.ok(liveConfigProblems(live).length >= 3);
-  const ok = { VITE_SETLORA_NETWORK: 'live', VITE_RPC_URL: 'https://rpc.example', VITE_SETLORA_CONTRACT_ADDRESS: C, VITE_SETLORA_ASSET: 'native' };
+  const ok = { VITE_SETLORA_NETWORK: 'live', VITE_RPC_URL: 'https://rpc.example', VITE_SETLORA_CONTRACT_ADDRESS: C, VITE_SETLORA_ASSET: 'native', VITE_MAX_BATCH_TOTAL: '25' };
   assert.deepEqual(liveConfigProblems(resolveConfig(ok)), []);
   for (const bad of [{ VITE_RPC_URL: 'https://test-evm-rpc-v3.portaldot.dev' }, { VITE_RPC_URL: 'http://rpc.example' },
-    { VITE_SETLORA_CONTRACT_ADDRESS: '0x2d17199920251f7eec8a555043c8387194ff5d1b' }, { VITE_SETLORA_ASSET: '' }])
+    { VITE_SETLORA_CONTRACT_ADDRESS: '0x2d17199920251f7eec8a555043c8387194ff5d1b' }, { VITE_SETLORA_ASSET: '' }, { VITE_MAX_BATCH_TOTAL: '' }, { VITE_MAX_BATCH_TOTAL: 'lots' }, { VITE_MAX_BATCH_TOTAL: '0' }])
     assert.ok(liveConfigProblems(resolveConfig({ ...ok, ...bad })).length, JSON.stringify(bad));
   assert.throws(() => resolveConfig({ VITE_SETLORA_NETWORK: 'live', VITE_SETLORA_PROTOCOL: '1' }));
   assert.throws(() => resolveConfig({ VITE_SETLORA_NETWORK: 'toString' }), /Unknown/);
   assert.throws(() => resolveConfig({ VITE_SETLORA_ASSET: 'native' }), /protocol 2/);
+});
+test('batch limit is exact, optional on testnet, and fails closed when malformed', () => {
+  const run = (max, total, extra = {}) => assertBatchCap(total, resolveConfig({ VITE_MAX_BATCH_TOTAL: max, ...extra }));
+  run('', 1n << 200n); run('1.5', 1500000n);
+  assert.throws(() => run('1.5', 1500001n), /over the current limit of 1.5 pUSD/);
+  const pot = { VITE_SETLORA_ASSET: 'native', VITE_SETLORA_PROTOCOL: '2' };
+  run('25', 25n * 10n ** 18n, pot);
+  assert.throws(() => run('25', 25n * 10n ** 18n + 1n, pot), /limit/);
+  for (const bad of ['abc', '-1', '1e3', '0', '0.0', '1.0000001', ' 5']) assert.throws(() => run(bad, 1n), /invalid/, bad);
 });

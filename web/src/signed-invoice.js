@@ -116,6 +116,18 @@ export function signedState(item, signed) {
   return { state: same ? 'signed' : 'changed', invoice: match };
 }
 
+// Changing a signed row's ID would otherwise turn one bill into a new, payable one:
+// same supplier and amount, while the signed ID is missing from the batch.
+export function suspectedRenames(items, signed) {
+  const ids = new Set(items.map(item => String(item.invoice)));
+  return items.flatMap(item => {
+    if (signed.some(s => s.invoice === String(item.invoice))) return [];
+    const original = signed.find(s => !ids.has(s.invoice)
+      && lower(s.supplier) === lower(item.recipient) && BigInt(s.amount) === BigInt(item.amount));
+    return original ? [{ item, original }] : [];
+  });
+}
+
 // Browser-local copies, scoped like drafts. Signatures are re-verified on every read.
 export function signedKey({ chainId, contract }, payer) {
   return `setlora:signed:v1:${chainId}:${lower(contract)}:${lower(payer)}`;

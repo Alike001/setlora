@@ -95,3 +95,11 @@ test('stored copies are scoped, re-verified and removable', async () => {
   assert.deepEqual(S.readSigned(s, ctx, P).map(x => x.invoice), ['ACME-7']);
   assert.throws(() => S.saveSigned({ ...s, setItem() { throw new Error('blocked'); } }, ctx, P, b.link), /blocked/);
 });
+test('renaming a signed row is suspected; unrelated bills are not', async () => {
+  const { invoice } = await make(), item = { invoice: 'ACME-8', recipient: wallet.address.toLowerCase(), amount: 1500000n };
+  assert.equal(S.suspectedRenames([item], [invoice])[0].original.invoice, 'ACME-7');
+  assert.equal(S.suspectedRenames([{ ...item, amount: 1n }], [invoice]).length, 0);
+  assert.equal(S.suspectedRenames([{ ...item, recipient: P }], [invoice]).length, 0);
+  assert.equal(S.suspectedRenames([item, { ...item, invoice: 'ACME-7' }], [invoice]).length, 0);
+  assert.equal(S.suspectedRenames([item], []).length, 0);
+});

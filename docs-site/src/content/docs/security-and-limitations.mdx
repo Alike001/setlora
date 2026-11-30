@@ -9,7 +9,7 @@ description: Important boundaries for Setlora's current testnet release.
 - Token approval and settlement are **separate** wallet confirmations.
 - The batch contract is designed for **all-or-nothing EVM transfers** in a single transaction.
 - Invoice IDs are protected against repeated settlement for the same payer and contract.
-- Confirmation requires the expected receipt, invoice events, batch total, and on-chain invoice flags.
+- Confirmation requires a **finalized block** and the expected receipt, invoice events, batch total, and on-chain invoice flags.
 - Unknown or incomplete chain evidence must remain unknown rather than being reported as success.
 
 ### What Setlora does not do yet
@@ -20,6 +20,10 @@ description: Important boundaries for Setlora's current testnet release.
 - Cross-chain settlement
 - Automatic history synchronization between browsers/devices
 - Guaranteed account readiness from a single native storage lookup
+
+### Signed invoices
+
+A signature proves the payout wallet approved the terms. It does **not** prove who owns that wallet. See [Signed invoices](/docs/signed-invoices/).
 
 ### Privacy and records
 
