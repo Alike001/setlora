@@ -4,6 +4,7 @@ contracts/broadcast/
 contracts/lib/
 .env
 .env.*
+!.env.example
 *.key
 
 contracts/out/
