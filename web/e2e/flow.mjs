@@ -93,6 +93,8 @@ async function batches(accounts, native) {
     await u.settle();
     for (const r of recipients) assert.equal(native ? await provider.getBalance(r) : await balance(token, r), units);
     ok('50 invoices paid exactly, confirmed only after finality');
+    await u.page.reload(); await u.connected();
+    assert.equal(await u.page.inputValue('#setlora-invoice-0'), ''); ok('paid invoices are cleared from the draft');
     const hash = await u.page.locator('#evidence code').first().textContent();
     await u.page.goto(`${base}/proof.html?tx=${hash}`); await u.see('result-state', '^Verified$'); ok('public verifier confirms it');
     await u.page.goto(`${base}/app.html#pay`); await u.connected();

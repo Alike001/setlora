@@ -36,3 +36,16 @@ test('token min-balance and unknown errors are actionable, not guaranteed causes
   assert.match(explainRecipientFailure('BelowMinimum'),/minimum/);
   assert.match(explainRecipientFailure('unrecognized error'),/could not simulate/);
 });
+
+test('identical checks run once, in parallel, and every invoice keeps its own result in order',async()=>{
+  const r=i=>'0x'+String(i).repeat(40);let calls=0,live=0,peak=0;
+  const items=Array.from({length:50},(_,i)=>({invoice:`T-${i}`,recipient:r(i%3),amount:10000n}));
+  items.push({invoice:'T-x',recipient:r(1),amount:5n});
+  const result=await checkRecipientReadiness(items,async item=>{calls++;peak=Math.max(peak,++live);await new Promise(d=>setTimeout(d,5));live--;if(item.amount===5n)throw new Error('BalanceLow');return true;},()=>{});
+  assert.equal(calls,4);assert.ok(peak>1&&peak<=8);
+  assert.deepEqual(result.checks.map(c=>c.invoice),items.map(i=>i.invoice));
+  assert.equal(result.checks.at(-1).status,'blocked');assert.equal(result.checks[1].status,'ready');assert.equal(result.ready,false);
+  const many=Array.from({length:40},(_,i)=>({invoice:String(i),recipient:'0x'+i.toString(16).padStart(40,'0'),amount:1n}));
+  let p2=0,l2=0;await checkRecipientReadiness(many,async()=>{p2=Math.max(p2,++l2);await new Promise(d=>setTimeout(d,3));l2--;return true;});
+  assert.ok(p2<=8,'never more than 8 at once');
+});
