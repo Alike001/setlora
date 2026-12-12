@@ -67,6 +67,8 @@ async function user(account, viewport = { width: 1280, height: 900 }) {
     async settle() {
       await page.click('#settle');
       await see('transaction-status', 'Included in block');
+      assert.equal(await page.evaluate(() => location.hash), '#details');
+      assert(await page.locator('#transaction-status').isVisible(), 'payment progress is on screen');
       assert.equal(await page.locator('#export-receipt').isDisabled(), true);
       await provider.send('anvil_mine', ['0x20']);
       await see('transaction-status', '^CONFIRMED');
