@@ -890,10 +890,15 @@ async function settleClick() {
       status: 'signing', message: 'Wallet confirmation requested. If the page closes, check wallet activity before retrying.'
     };
     saveTx(attempt);
+    setMessage($('review-status'), 'Confirm the payment in your wallet.', 'warn');
     openedWallet = true;
     const tx = await sendBatch(snapshot.wallet, batch.items, snapshot.address, snapshot.provider);
     hash = tx.hash;
     saveTx({ ...attempt, hash, status: 'unknown', message: 'Broadcast submitted. Verify receipt before any retry.' });
+    // Progress is tracked in the evidence pane; take the payer there instead of
+    // leaving the review pane showing the earlier approval message.
+    setMessage($('review-status'), 'Payment submitted. Follow its confirmation under Settlement evidence.', 'good');
+    if (activeSession(snapshot, version)) window.location.hash = '#details';
     await checkTxClick();
     // Background only: payment stays blocked by the unresolved record, but the
     // rest of the workspace must not freeze while the block is finalized.
