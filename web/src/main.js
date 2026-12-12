@@ -136,6 +136,18 @@ function assertSignedTerms(batch) {
     if (state === 'changed') throw new Error(`Invoice ${item.invoice} no longer matches what the supplier signed: ${amountText(invoice.amount)} ${ASSET.symbol} to ${invoice.supplier}. Restore those details, or remove the row and enter it again.`);
   }
 }
+function checkProgress(done, total) {
+  if (total > 1) setMessage($('review-status'), `Checking recipients… ${done} of ${total}`);
+}
+// A draft whose every invoice was just paid would otherwise be restored and look unpaid.
+function clearPaidDraft(record) {
+  const paid = new Set(record.items.map(item => String(item.invoice)));
+  const idOf = row => { try { return PROTOCOL === 2 ? parseReference(row.invoice).id : BigInt(String(row.invoice).trim()).toString(); } catch { return null; } };
+  const filled = rows.filter(row => String(row.invoice ?? '').trim());
+  if (!filled.length || !filled.every(row => paid.has(idOf(row)))) return;
+  rows = [{ ...EMPTY_ROW }]; renderRows(); persistDraft();
+  draftStatus('The paid invoices were cleared from your draft.');
+}
 function setMessage(el, message, level = 'muted') {
   el.className = `message ${level}`;
   el.textContent = message;
@@ -784,7 +796,7 @@ async function reviewClick() {
     assertSession(snapshot, version);
     if (already.length) throw new Error(`Already settled for this payer: invoice ${already.join(', ')}. No payment submitted.`);
     setMessage($('review-status'), `Checking whether each recipient can receive ${ASSET.symbol}…`);
-    const readiness = await preflightRecipients(snapshot.address, batch.items);
+    const readiness = await preflightRecipients(snapshot.address, batch.items, checkProgress);
     assertSession(snapshot, version);
     renderRecipientChecks(readiness);
     if (!readiness.ready) {
@@ -836,7 +848,7 @@ async function approveClick() {
     assertSignedTerms(batch);
     if (await checkAlreadySettled(snapshot.address, batch.items).then(x => x.length)) throw new Error('One or more invoices are already settled; review again.');
     assertSession(snapshot, version);
-    const readiness = await preflightRecipients(snapshot.address, batch.items);
+    const readiness = await preflightRecipients(snapshot.address, batch.items, checkProgress);
     assertSession(snapshot, version);
     renderRecipientChecks(readiness);
     if (!readiness.ready) throw new Error('A recipient is not ready to receive this asset. Resolve the issue and review the batch again. No approval submitted.');
@@ -873,7 +885,7 @@ async function settleClick() {
     if (already.length) throw new Error(`Already settled: ${already.join(', ')}. Do not retry.`);
     // Recheck recipient eligibility and the atomic delegated path immediately
     // before the wallet is asked to sign. Both checks are read-only.
-    const readiness = await preflightRecipients(snapshot.address, batch.items);
+    const readiness = await preflightRecipients(snapshot.address, batch.items, checkProgress);
     assertSession(snapshot, version);
     renderRecipientChecks(readiness);
     if (!readiness.ready) throw new Error('A recipient is no longer ready. Review the affected recipient before settlement.');
@@ -947,6 +959,9 @@ async function checkTxClick() {
     if (session && result.status === 'confirmed' && ownsSavedTransaction()) {
       const snapshot = session, version = sessionVersion;
       review = null; renderReviewItems(null);
+      // Only when it first becomes confirmed: rechecking an old payment must never
+      // wipe rows typed since (the review would then warn they are already paid).
+      if (record.status !== 'confirmed') clearPaidDraft(record);
       try { await loadBalances(snapshot, version); } catch { /* Account changed; balances stay cleared. */ }
     }
   } catch (e) {

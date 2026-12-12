@@ -24,11 +24,19 @@ async (page) => {
     await p.locator('#add').focus();
     await p.keyboard.press('Shift+Tab');
     check('CSV import participates in keyboard tab order', await p.locator('#import-csv').evaluate(e => e === document.activeElement));
-    const [chooser] = await Promise.all([
-      p.waitForEvent('filechooser'),
-      p.keyboard.press('Enter'),
-    ]);
-    await chooser.setFiles({ name: 'valid.csv', mimeType: 'text/csv', buffer: Buffer.from('invoice,recipient,amount\n4401,0x3333333333333333333333333333333333333333,0.100001') });
+    // Native file dialogs are unreliable in headless Chrome. Check that Enter asks the
+    // browser to open the picker, then supply the file the user would have chosen.
+    await p.evaluate(() => {
+      window.__pickerOpened = 0;
+      const open = HTMLInputElement.prototype.click;
+      HTMLInputElement.prototype.click = function () { if (this.id === 'csvfile') window.__pickerOpened++; };
+      window.__restorePicker = () => { HTMLInputElement.prototype.click = open; };
+    });
+    await p.keyboard.press('Enter');
+    await p.waitForFunction(() => window.__pickerOpened === 1);
+    await p.evaluate(() => window.__restorePicker());
+    check('Enter on CSV import opens the file picker', true);
+    await p.locator('#csvfile').setInputFiles({ name: 'valid.csv', mimeType: 'text/csv', buffer: Buffer.from('invoice,recipient,amount\n4401,0x3333333333333333333333333333333333333333,0.100001') });
     check('Keyboard CSV import populates exact amount', await p.locator('#setlora-amount-0').inputValue() === '0.100001');
     for (const [name, csv] of [
       ['Ambiguous quotes rejected without replacing entries', 'invoice,recipient,amount\n4401,alice,0".1"'],

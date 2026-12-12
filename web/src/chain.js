@@ -78,7 +78,7 @@ export async function checkAlreadySettled(address, items, d = deployment) {
 // This detects Token(CannotCreate) on the V3 asset precompile before approval.
 // Passing individual checks does not guarantee an entire batch will settle.
 const transferInterface = new ethers.Interface(['function transfer(address,uint256) returns (bool)']);
-export async function preflightRecipients(payer, items) {
+export async function preflightRecipients(payer, items, onProgress) {
   if (!ethers.isAddress(payer)) throw new Error('Connect the correct paying wallet first.');
   return checkRecipientReadiness(items, async item => {
     if (ASSET.native) { // eth_call with value: nothing is signed or sent.
@@ -89,7 +89,7 @@ export async function preflightRecipients(payer, items) {
     const result = await read.call({ to: ASSET.address, from: payer, data });
     const decoded = transferInterface.decodeFunctionResult('transfer', result);
     return decoded[0] === true;
-  });
+  }, onProgress);
 }
 
 // V1 is nonpayable: ethers rejects any value override, even zero.
