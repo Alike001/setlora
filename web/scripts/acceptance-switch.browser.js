@@ -65,7 +65,7 @@ async (page) => {
     await p.goto('http://127.0.0.1:5174/app.html#pay');
     check('Page load makes no network-switch request',await count()===0&&await p.locator('#switch-network').isHidden());
     await choose();
-    check('Wrong selected wallet shows Switch in network status area',await p.locator('#switch-network').isVisible()&&await p.locator('#network-actions').evaluate(e=>!!e.closest('.preview-note')));
+    check('Wrong selected wallet shows Switch in network status area',await p.locator('#switch-network').isVisible()&&await p.locator('#network-actions').evaluate(e=>!!e.closest('.network-banner')));
     check('Selecting a wallet does not switch automatically',await count()===0);
     check('Wrong network message is explicit',(await p.locator('#network-status').innerText()).includes('Wrong network detected'));
     const recovery=JSON.stringify({status:'unknown',hash:null,payer:'0x9999999999999999999999999999999999999999',items:[{invoice:'9',recipient:'0x3333333333333333333333333333333333333333',amount:'10000'}],chainId:'420420777',contract:'0x2d17199920251f7eec8a555043c8387194ff5d1b'});
