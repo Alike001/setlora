@@ -71,7 +71,7 @@ async function user(account, viewport = { width: 1280, height: 900 }) {
       assert(await page.locator('#transaction-status').isVisible(), 'payment progress is on screen');
       assert.equal(await page.locator('#export-receipt').isDisabled(), true);
       await provider.send('anvil_mine', ['0x20']);
-      await see('transaction-status', '^CONFIRMED');
+      await see('transaction-status', '^Paid');
     } };
 }
 const balance = async (token, who) => BigInt(await provider.call({ to: token, data: ethers.id('balanceOf(address)').slice(0, 10) + who.slice(2).padStart(64, '0') }));

@@ -49,10 +49,16 @@ let connectedChoice = null; // Exact wallet provider selected by the user.
 const STORAGE_KEY = 'setlora:pending:v2';
 const PREVIOUS_STORAGE_KEY = 'setlora:pending:v1';
 let attemptingRestore = false;
-let historicalVerified = null; // only verified by fresh read-only RPC during this session
+let historicalVerified = null;
+let awaitingVerification = false; // A broadcast receipt is waiting for finality. // only verified by fresh read-only RPC during this session
 
 function shorten(s) { return s ? `${s.slice(0, 6)}…${s.slice(-4)}` : '—'; }
-function amountText(amount) { return ethers.formatUnits(amount, ASSET.decimals); }
+// Display only: digit grouping and at least two decimals, never rounded.
+function amountText(amount) {
+  const [whole, fraction = ''] = ethers.formatUnits(amount, ASSET.decimals).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${grouped}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
+}
 function currentDraftKey() {
   if (!session || !sessionReady || !ethers.isAddress(CONTRACT_ADDRESS)) return null;
   return draftStorageKey(CHAIN_ID, CONTRACT_ADDRESS, session.address);
@@ -235,10 +241,15 @@ function buttons() {
 }
 function updateSummary() {
   $('count').textContent = String(rows.length);
+  $('bar-count').textContent = `${rows.length} invoice${rows.length === 1 ? '' : 's'}`;
   try {
     const validated = checkBatch(rows);
     $('total').innerHTML = `${amountText(validated.total)} <small>${ASSET.symbol}</small>`;
-  } catch { $('total').innerHTML = `— <small>${ASSET.symbol}</small>`; }
+    $('bar-total').textContent = `${amountText(validated.total)} ${ASSET.symbol}`;
+  } catch {
+    $('total').innerHTML = `— <small>${ASSET.symbol}</small>`;
+    $('bar-total').textContent = `— ${ASSET.symbol}`;
+  }
 }
 function resetReview() {
   review = null;
@@ -252,6 +263,22 @@ function renderRecipientChecks(result) {
   const panel = $('recipient-readiness');
   panel.replaceChildren();
   if (!result) return;
+  const blocked = result.checks.filter(c => c.status !== 'ready').length;
+  const summary = document.createElement('div');
+  summary.className = `readiness-summary${blocked ? ' blocked' : ''}`;
+  const badge = document.createElement('span'); badge.className = 'badge'; badge.setAttribute('aria-hidden', 'true');
+  badge.textContent = blocked ? '!' : '✓';
+  const text = document.createElement('span');
+  text.textContent = blocked
+    ? `${blocked} of ${result.checks.length} need attention before you can pay`
+    : `All ${result.checks.length} recipients can receive ${ASSET.symbol}`;
+  summary.append(badge, text);
+  panel.append(summary);
+  const readyList = document.createElement('details');
+  readyList.className = 'ready-list';
+  const readyTitle = document.createElement('summary');
+  readyTitle.textContent = `Show ${result.checks.length - blocked} ready recipient${result.checks.length - blocked === 1 ? '' : 's'}`;
+  readyList.append(readyTitle);
   for (const check of result.checks) {
     const row = document.createElement('div');
     row.className = `readiness-row ${check.status}`;
@@ -305,12 +332,13 @@ function renderRecipientChecks(result) {
       }
       row.append(actions);
     }
-    panel.append(row);
+    (check.status === 'ready' ? readyList : panel).append(row);
   }
+  if (readyList.children.length > 1) panel.append(readyList);
   if (!result.ready) {
     const help = document.createElement('p');
     help.className = 'readiness-help';
-    help.textContent = 'Check the affected recipient on Portaldot V3. Non-sufficient assets may require a native account, but do not send tPOT solely because a displayed balance is zero. After resolving the issue, click Review batch again.';
+    help.textContent = `Check the affected recipient on ${NETWORK_NAME}. Non-sufficient assets may require a native account, but do not send gas tokens solely because a displayed balance is zero. After resolving the issue, click Review batch again.`;
     const link = document.createElement('a');
     link.href = 'https://node-console.portaldot.dev/#/runtime';
     link.target = '_blank'; link.rel = 'noopener noreferrer';
@@ -505,6 +533,49 @@ function saveTx(record) {
   }
   updateTxBox(); buttons(); renderHistory();
 }
+// A plain-language headline for the saved payment. The evidence below it stays the
+// source of truth; this only ever shows success for a fully verified record.
+function renderTxHero() {
+  const hero = $('tx-hero');
+  hero.replaceChildren(); hero.className = 'tx-hero';
+  if (!last || !ownsSavedTransaction()) return;
+  const status = last.status || 'unknown';
+  const total = (last.items || []).reduce((sum, item) => { try { return sum + BigInt(item.amount); } catch { return sum; } }, 0n);
+  const count = last.items?.length || 0;
+  const confirming = status === 'unknown' && last.hash && (awaitingVerification || /finali[sz]e|Broadcast submitted/i.test(last.message || ''));
+  const view = status === 'confirmed' ? ['success', '✓', 'Payment complete', `${count} invoice${count === 1 ? '' : 's'} paid in one transaction. Verified on-chain.`]
+    : status === 'signing' ? ['pending', '', 'Confirm in your wallet', 'Approve the payment in your wallet. If this page closes, check your wallet activity before paying again.']
+    : confirming ? ['pending', '', 'Confirming your payment', 'This usually takes under a minute. Do not pay again while it confirms.']
+    : status === 'failed' ? ['problem', '✕', 'Payment failed', 'The transaction reverted, so no invoice in it was paid. Review the batch before trying again.']
+    : status === 'mismatch' ? ['attention', '!', 'This payment needs attention', 'The transaction does not match the saved batch. Do not pay again; check the evidence below.']
+    : ['attention', '?', 'Status not confirmed yet', 'Setlora could not confirm this payment yet. Do not pay again; recheck it below.'];
+  hero.classList.add(view[0]);
+  const icon = document.createElement('div'); icon.className = 'tx-icon'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = view[1];
+  const title = document.createElement('h2'); title.textContent = view[2];
+  hero.append(icon, title);
+  if (count) {
+    const amount = document.createElement('div'); amount.className = 'tx-amount';
+    amount.textContent = `${amountText(total)} ${ASSET.symbol}`;
+    hero.append(amount);
+  }
+  const text = document.createElement('p'); text.textContent = view[3];
+  hero.append(text);
+  if (status !== 'confirmed') return;
+  const actions = document.createElement('div'); actions.className = 'tx-actions';
+  const share = document.createElement('button'); share.type = 'button'; share.className = 'btn btn-primary';
+  share.textContent = 'Copy proof link';
+  share.addEventListener('click', async () => {
+    const url = new URL('/proof.html', location.origin); url.searchParams.set('tx', last.hash);
+    try { await navigator.clipboard.writeText(url.href); share.textContent = 'Link copied'; }
+    catch { share.textContent = 'Copy unavailable'; }
+  });
+  const receipt = document.createElement('button'); receipt.type = 'button'; receipt.className = 'btn btn-secondary';
+  receipt.textContent = 'Download receipt';
+  receipt.addEventListener('click', () => $('export-receipt').click());
+  const again = document.createElement('a'); again.href = '#pay'; again.className = 'btn btn-secondary'; again.textContent = 'New payment';
+  actions.append(share, receipt, again);
+  hero.append(actions);
+}
 function updateTxBox() {
   // Retain saved recovery evidence, but never show a previous payer's receipt
   // or hash to another connected account (or on a disconnected screen).
@@ -514,12 +585,15 @@ function updateTxBox() {
       : 'A different wallet has locally saved payment evidence. Reconnect its payer wallet before reviewing that transaction.';
     setMessage($('transaction-status'), message, 'warn');
     $('evidence').replaceChildren();
+    renderTxHero();
     return;
   }
-  if (!last) { setMessage($('transaction-status'), 'No payment loaded in this browser. Paste an existing transaction hash below to verify it on-chain.'); $('evidence').replaceChildren(); return; }
+  if (!last) { setMessage($('transaction-status'), 'No payment loaded in this browser. Paste an existing transaction hash below to verify it on-chain.'); $('evidence').replaceChildren(); renderTxHero(); return; }
   const status = last.status || 'unknown';
   const level = status === 'confirmed' ? 'good' : status === 'failed' || status === 'mismatch' ? 'danger' : 'warn';
-  setMessage($('transaction-status'), `${status.toUpperCase()}: ${last.message || 'Check transaction before doing anything else.'}`, level);
+  const label = { confirmed: 'Paid', signing: 'Waiting for wallet', failed: 'Failed', mismatch: 'Does not match' }[status] || 'Pending';
+  setMessage($('transaction-status'), `${label}: ${last.message || 'Check the transaction before doing anything else.'}`, level);
+  renderTxHero();
   const evidence = $('evidence'); evidence.replaceChildren();
   if (last.hash) {
     const item = document.createElement('div'); item.className = 'evidence-item';
@@ -933,7 +1007,6 @@ async function settleClick() {
   } finally { setBusy(false); }
 }
 // After broadcasting, keep checking (read-only) until the block is finalized.
-let awaitingVerification = false;
 async function followSettlement(snapshot, version) {
   for (let attempt = 0; attempt < 30; ++attempt) {
     if (last?.status !== 'unknown' || !awaitingVerification || !activeSession(snapshot, version)) return;
@@ -1224,6 +1297,9 @@ $('restore-hash').addEventListener('click', async () => {
 });
 
 applyAssetLabel(document.body, ASSET.symbol);
+document.querySelectorAll('[data-network-name]').forEach(el => { el.textContent = NETWORK_NAME; });
+$('switch-network').textContent = `Switch to ${NETWORK_NAME}`;
+$('foot-note').textContent = IS_TESTNET ? 'Test network · Not audited · No real funds' : 'Not audited';
 $('max-invoices').textContent = String(MAX_INVOICES);
 last=savedTx(); renderRows(); renderHistory(); draftStatus('Connect wallet to restore saved drafts.'); renderReviewItems(null); updateTxBox(); buttons();
 if (!CONTRACT_ADDRESS) setMessage($('network-status'),'PREVIEW MODE — Setlora contract address has not been configured. No transactions can be signed.', 'warn');
