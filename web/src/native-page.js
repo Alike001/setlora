@@ -64,5 +64,6 @@ form.addEventListener('submit', async (event) => {
 });
 document.querySelectorAll('[data-address]').forEach(el => el.addEventListener('click', () => {
   input.value = el.dataset.address;
-  input.focus();
+  // An example is a request to see it checked: run the read-only lookup at once.
+  document.getElementById('native-form').requestSubmit();
 }));

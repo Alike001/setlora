@@ -2,53 +2,70 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f7faf8" />
-  <meta name="description" content="Check a real Setlora testnet payment using public on-chain evidence. No wallet needed." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f7f6" />
+  <meta name="description" content="Check a Setlora payment using public on-chain evidence. No wallet needed." />
   <title>Verify a payment · Setlora</title>
-  <link rel="icon" href="/setlora-icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/src/proof.css" />
-  <link rel="stylesheet" href="/src/design-polish.css" />
+  <link rel="icon" type="image/svg+xml" href="/setlora-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/src/base.css" />
+  <link rel="stylesheet" href="/src/site.css" />
 </head>
-<body class="polish-proof">
-  <header class="header"><nav class="wrap nav" aria-label="Primary navigation">
-    <a class="brand" href="/">▣ setlora</a>
-    <div class="links polish-nav"><a href="/app.html">Send payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html" aria-current="page">Verify payment</a><a href="/native.html">Check recipient</a></div>
-  </nav></header>
-  <main class="wrap">
-    <div class="eyebrow">PORTALDOT V3 TESTNET · READ-ONLY</div>
-    <h1>Know whether a <em>payment really settled.</em></h1>
-    <p class="lead">Check the receipt, on-chain invoice events, batch total, and settlement flags. Anyone can verify a Setlora payment without connecting a wallet.</p>
-    <section class="panel" aria-labelledby="proof-title">
-      <h2 id="proof-title">Verify a transaction</h2>
-      <form id="proof-form">
-        <label for="tx-hash">Transaction hash</label>
-        <div class="input-row"><input type="text" id="tx-hash" spellcheck="false" autocomplete="off" placeholder="0x… (64 hex characters)" required maxlength="66" />
-          <button id="verify-btn" type="submit">Verify payment</button></div>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar site-top">
+    <a class="brand" href="/" aria-label="Setlora home"><img src="/setlora-icon.svg" alt="" width="30" height="30" /><span>setlora</span></a>
+    <nav class="nav-links" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html" aria-current="page">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/docs/">Docs</a></nav>
+    <div class="topbar-right">
+      <span class="network-pill"><span class="dot" aria-hidden="true"></span><span data-network-name>Portaldot</span></span>
+      <a class="btn btn-primary open-app" href="/app.html">Open app</a>
+      <details class="menu">
+        <summary class="btn btn-secondary" aria-label="Menu">Menu ☰</summary>
+        <nav class="menu-panel" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html" aria-current="page">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/docs/">Docs</a><a href="/">Home</a></nav>
+      </details>
+    </div>
+  </header>
+  <main id="main" class="page page-narrow" tabindex="-1">
+    <div class="page-intro">
+      <p class="eyebrow">Public verifier · read-only</p>
+      <h1>Was it <em>really paid?</em></h1>
+      <p class="lead">Paste a transaction hash. Setlora checks the receipt, every invoice event, the batch total, the on-chain flags and block finality. No wallet needed.</p>
+    </div>
+    <section class="card" aria-labelledby="proof-title">
+      <h2 class="card-title" id="proof-title">Verify a transaction</h2>
+      <form id="proof-form" class="form-grid" style="grid-template-columns:1fr">
+        <div class="field">
+          <label for="tx-hash">Transaction hash</label>
+          <div class="input-row"><input class="input mono" type="text" id="tx-hash" spellcheck="false" autocomplete="off" placeholder="0x… (64 characters)" required maxlength="66" /><button class="btn btn-primary" id="verify-btn" type="submit">Verify payment</button></div>
+        </div>
       </form>
-      <button type="button" id="example-btn" class="example">Use the real 3-recipient testnet example</button>
-      <p class="note">Testnet only. A transaction hash alone is not evidence of success, and RPC outages do not imply failure. No transaction or signature is requested.</p>
-      <p id="proof-status" class="notice" role="status" aria-live="polite">Enter a transaction hash or select the example.</p>
+      <div class="chips" style="margin-top:14px" data-test-network-only><span>No hash?</span><button type="button" id="example-btn" class="chip-btn">Try a real 50-invoice payment</button></div>
+      <p id="proof-status" class="notice" role="status" aria-live="polite" style="margin-top:14px">Enter a transaction hash to check it.</p>
     </section>
-    <section class="panel" id="proof-result" hidden aria-labelledby="result-title">
-      <div class="result-heading"><h2 id="result-title">Verification details</h2><span id="result-state"></span></div>
+    <section class="card" id="proof-result" hidden aria-labelledby="result-title">
+      <div class="result-head"><h2 id="result-title">Verification details</h2><span id="result-state"></span></div>
       <div class="details">
-        <div><span>Network</span><strong>Portaldot V3 Testnet</strong></div>
+        <div><span>Network</span><strong data-network-name>Portaldot</strong></div>
         <div><span>Token</span><strong id="proof-token">—</strong></div>
-        <div><span>Payer</span><code id="proof-payer"></code></div>
-        <div><span>Contract</span><code id="proof-contract"></code></div>
-        <div><span>Block number</span><strong id="proof-block"></strong></div>
         <div><span>Batch total</span><strong id="proof-total"></strong></div>
+        <div><span>Block</span><strong id="proof-block"></strong></div>
+        <div class="full"><span>Payer</span><code id="proof-payer"></code></div>
+        <div class="full"><span>Contract</span><code id="proof-contract"></code></div>
       </div>
-      <h3>Invoice events</h3>
+      <h3 class="section-label">Invoices paid</h3>
       <div id="proof-items" class="items"></div>
-      <p id="proof-detail" class="notice"></p>
-      <div class="actions"><button type="button" id="copy-proof">Copy verification link</button></div>
+      <p id="proof-detail" class="notice" style="margin-top:14px"></p>
+      <div class="hero-actions" style="margin-top:16px"><button class="btn btn-secondary" type="button" id="copy-proof">Copy verification link</button></div>
     </section>
-    <p class="footnote"><a href="/docs/verify-payment/">Read the payment verification guide ↗</a></p>
-    <p class="footnote">Verification checks current public chain information from a Portaldot V3 RPC. It does not guarantee future transfer success, provide an independent financial audit, or establish the authenticity of off-chain invoices.</p>
+    <p class="fine">This reads current public chain data from a Portaldot RPC. It does not guarantee future transfers, audit anyone's finances, or prove an off-chain invoice is genuine. An RPC outage does not mean a payment failed. <a href="/docs/verify-payment/">How verification works</a></p>
   </main>
-  <footer class="wrap">Setlora · Portaldot V3 Testnet · Read-only · Not audited</footer>
+  <footer class="site-foot">
+    <span>Setlora · <span data-network-name>Portaldot</span> · <span data-network-note>Not audited</span></span>
+    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="https://github.com/Alike001/setlora">GitHub</a><a href="https://x.com/setlora_app">X</a><a href="/docs/security-and-limitations/">Security</a></nav>
+  </footer>
+  <script type="module" src="/src/site.js"></script>
   <script type="module" src="/src/proof-page.js"></script>
 </body>
 </html>

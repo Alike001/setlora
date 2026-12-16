@@ -1,9 +1,10 @@
 import { ethers } from 'ethers';
 import { ASSET, CHAIN_ID, CONTRACT_ADDRESS, NETWORK_NAME, PROTOCOL } from './config.js';
+import { formatAmount } from './format.js';
 import { parseUnitsExact } from './invoice.js';
 import { connect, assertActiveWallet, deployment } from './chain.js';
 import { startWalletDiscovery, requestWalletDiscovery, walletChoices } from './wallets.js';
-import { INVOICE_TYPES, INBOX_KEY, invoiceDomain, normalizeInvoice, verifyInvoice, encodeInvoice, decodeInvoice, amountInput } from './signed-invoice.js';
+import { INVOICE_TYPES, INBOX_KEY, invoiceDomain, normalizeInvoice, verifyInvoice, encodeInvoice, decodeInvoice } from './signed-invoice.js';
 
 const $ = id => document.getElementById(id);
 const context = { chainId: CHAIN_ID, contract: CONTRACT_ADDRESS, protocol: PROTOCOL, asset: ASSET };
@@ -12,7 +13,6 @@ const say = (id, text, kind = '') => { $(id).textContent = text; $(id).className
 let current = null; // verified invoice and its link
 
 document.querySelectorAll('[data-symbol]').forEach(el => { el.textContent = ASSET.symbol; });
-$('foot-network').textContent = NETWORK_NAME;
 $('f-id').placeholder = PROTOCOL === 2 ? 'ACME-2026-001' : '4001';
 $('f-id-help').textContent = PROTOCOL === 2
   ? 'Start with your own prefix, so it cannot clash with another supplier.'
@@ -41,7 +41,7 @@ async function sign(choice) {
     const url = new URL('/invoice.html', location.origin);
     url.hash = 'i=' + encodeInvoice(invoice, signature); // Fragments are not sent to the server.
     $('link-out').value = url.href; $('link-panel').hidden = false; $('copy-link').textContent = 'Copy link';
-    say('create-status', `Signed. Invoice ${invoice.invoice} for ${amountInput(invoice, ASSET)} ${ASSET.symbol}, paid to ${invoice.supplier}.`, 'success');
+    say('create-status', `Signed. Invoice ${invoice.invoice} for ${formatAmount(invoice.amount, ASSET.decimals)} ${ASSET.symbol}, paid to ${invoice.supplier}.`, 'success');
     $('link-panel').scrollIntoView({ block: 'center' });
   } catch (error) {
     const rejected = [error?.code, error?.info?.error?.code].some(c => c === 4001 || c === 'ACTION_REJECTED');
@@ -93,7 +93,7 @@ function route() {
     const anyone = invoice.payer === ethers.ZeroAddress;
     const overdue = invoice.dueAt !== '0' && Date.now() / 1000 > Number(invoice.dueAt);
     for (const [id, text] of Object.entries({
-      'pay-title': 'Invoice ' + invoice.invoice, 'p-amount': `${amountInput(invoice, ASSET)} ${ASSET.symbol}`,
+      'pay-title': 'Invoice ' + invoice.invoice, 'p-amount': `${formatAmount(invoice.amount, ASSET.decimals)} ${ASSET.symbol}`,
       'p-id': invoice.invoice, 'p-name': invoice.supplierName, 'p-network': NETWORK_NAME,
       'p-issued': day(invoice.issuedAt) + ' (supplier’s clock)',
       'p-due': invoice.dueAt === '0' ? 'No due date' : day(invoice.dueAt) + (overdue ? ' (overdue)' : ''),

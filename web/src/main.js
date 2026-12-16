@@ -4,6 +4,7 @@ import { CONFIG, assertBatchCap, RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX, 
 import { validateInvoices, parseReference } from './invoice.js';
 import { PROTOCOLS } from './protocol.js';
 import { INBOX_KEY, decodeInvoice, assertPayable, addInvoiceRow, signedState, suspectedRenames, readSigned, saveSigned, dropSigned } from './signed-invoice.js';
+import { formatAmount } from './format.js';
 import { applyAssetLabel } from './asset-label.js';
 import { parseCsv } from './csv.js';
 import { connect, restoreWallet, assertActiveWallet, batchRead, deploymentFor, readWallet, checkAlreadySettled, approveExactAmount, sendBatch, verifySettlement, recoverHistoricalSettlement, preflightRecipients, preflightWholeBatch } from './chain.js';
@@ -53,12 +54,7 @@ let historicalVerified = null;
 let awaitingVerification = false; // A broadcast receipt is waiting for finality. // only verified by fresh read-only RPC during this session
 
 function shorten(s) { return s ? `${s.slice(0, 6)}…${s.slice(-4)}` : '—'; }
-// Display only: digit grouping and at least two decimals, never rounded.
-function amountText(amount) {
-  const [whole, fraction = ''] = ethers.formatUnits(amount, ASSET.decimals).split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${grouped}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
-}
+function amountText(amount) { return formatAmount(amount, ASSET.decimals); }
 function currentDraftKey() {
   if (!session || !sessionReady || !ethers.isAddress(CONTRACT_ADDRESS)) return null;
   return draftStorageKey(CHAIN_ID, CONTRACT_ADDRESS, session.address);
