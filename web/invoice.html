@@ -2,56 +2,68 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f7faf8" />
-  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f7f6" />
   <meta name="description" content="Create a wallet-signed invoice and share it as a payment link, or check an invoice you received." />
+  <meta name="referrer" content="no-referrer" />
   <title>Signed invoices · Setlora</title>
-  <link rel="icon" href="/setlora-icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/src/proof.css" />
-  <link rel="stylesheet" href="/src/design-polish.css" />
-  <link rel="stylesheet" href="/src/invoice-page.css" />
+  <link rel="icon" type="image/svg+xml" href="/setlora-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/src/base.css" />
+  <link rel="stylesheet" href="/src/site.css" />
 </head>
-<body class="polish-proof">
-  <header class="header"><nav class="wrap nav" aria-label="Primary navigation">
-    <a class="brand" href="/">▣ setlora</a>
-    <div class="links polish-nav"><a href="/app.html">Send payments</a><a href="/invoice.html" aria-current="page">Create invoice</a><a href="/proof.html">Verify payment</a></div>
-  </nav></header>
-  <main class="wrap">
-    <div id="create-view">
-      <div class="eyebrow">SIGNED INVOICES</div>
-      <h1>Send an invoice <em>nobody can alter.</em></h1>
-      <p class="lead">Fill in the details and sign them with the wallet you want to be paid into. Signing is free. Share the link and your client pays with every detail already filled in.</p>
-      <section class="panel" aria-labelledby="form-title">
-        <h2 id="form-title">Invoice details</h2>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar site-top">
+    <a class="brand" href="/" aria-label="Setlora home"><img src="/setlora-icon.svg" alt="" width="30" height="30" /><span>setlora</span></a>
+    <nav class="nav-links" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html" aria-current="page">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/docs/">Docs</a></nav>
+    <div class="topbar-right">
+      <span class="network-pill"><span class="dot" aria-hidden="true"></span><span data-network-name>Portaldot</span></span>
+      <a class="btn btn-primary open-app" href="/app.html">Open app</a>
+      <details class="menu">
+        <summary class="btn btn-secondary" aria-label="Menu">Menu ☰</summary>
+        <nav class="menu-panel" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html" aria-current="page">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/docs/">Docs</a><a href="/">Home</a></nav>
+      </details>
+    </div>
+  </header>
+  <main id="main" class="page page-narrow" tabindex="-1">
+    <div id="create-view" style="display:grid;gap:20px">
+      <div class="page-intro">
+        <p class="eyebrow">Signed invoices</p>
+        <h1>Send an invoice <em>nobody can alter.</em></h1>
+        <p class="lead">Sign it with the wallet you want to be paid into. Signing is free and sends nothing. Your client opens the link and pays with every detail filled in.</p>
+      </div>
+      <section class="card" aria-labelledby="form-title">
+        <h2 class="card-title" id="form-title">Invoice details</h2>
         <form id="invoice-form" novalidate>
           <div class="form-grid">
-            <div><label for="f-name">Your name or business</label><input id="f-name" maxlength="60" autocomplete="organization" required /></div>
-            <div><label for="f-id">Invoice ID</label><input id="f-id" maxlength="110" autocomplete="off" spellcheck="false" required /><small id="f-id-help"></small></div>
-            <div><label for="f-amount">Amount (<span data-symbol></span>)</label><input id="f-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required /></div>
-            <div><label for="f-due">Due date (optional)</label><input id="f-due" type="date" /></div>
-            <div class="full"><label for="f-payer">Client wallet address (optional)</label><input id="f-payer" autocomplete="off" spellcheck="false" placeholder="0x…" /><small>If set, only this wallet can add the invoice to a batch in Setlora.</small></div>
-            <div class="full"><label for="f-desc">Description (optional)</label><input id="f-desc" maxlength="140" autocomplete="off" /></div>
+            <div class="field"><label for="f-name">Your name or business</label><input class="input" id="f-name" maxlength="60" autocomplete="organization" required /></div>
+            <div class="field"><label for="f-id">Invoice ID</label><input class="input" id="f-id" maxlength="110" autocomplete="off" spellcheck="false" required /><small id="f-id-help"></small></div>
+            <div class="field"><label for="f-amount">Amount (<span data-symbol></span>)</label><input class="input" id="f-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required /></div>
+            <div class="field"><label for="f-due">Due date (optional)</label><input class="input" id="f-due" type="date" /></div>
+            <div class="field full"><label for="f-payer">Client wallet address (optional)</label><input class="input mono" id="f-payer" autocomplete="off" spellcheck="false" placeholder="0x…" /><small>If set, only this wallet can add the invoice to a batch in Setlora.</small></div>
+            <div class="field full"><label for="f-desc">Description (optional)</label><input class="input" id="f-desc" maxlength="140" autocomplete="off" /></div>
           </div>
-          <div class="actions"><button type="submit" id="sign-btn">Connect wallet and sign</button></div>
+          <div class="hero-actions"><button class="btn btn-primary btn-lg" type="submit" id="sign-btn">Connect wallet and sign</button></div>
         </form>
-        <div id="wallet-list" class="wallet-list" hidden></div>
-        <p class="note">You will be paid into the wallet that signs. Anyone with the link can read the invoice, and payments are public on-chain, so leave out anything confidential.</p>
-        <p id="create-status" class="notice" role="status" aria-live="polite">Nothing is sent or paid when you sign.</p>
+        <div id="wallet-list" class="wallet-choices" hidden></div>
+        <p class="fine" style="margin-top:12px">You will be paid into the wallet that signs. Anyone with the link can read the invoice and payments are public on-chain, so leave out anything confidential.</p>
+        <p id="create-status" class="notice" role="status" aria-live="polite" style="margin-top:12px">Nothing is sent or paid when you sign.</p>
       </section>
-      <section class="panel" id="link-panel" hidden aria-labelledby="link-title">
-        <h2 id="link-title">Your payment link</h2>
-        <label for="link-out">Share this with your client</label>
-        <div class="input-row"><input id="link-out" readonly /><button type="button" id="copy-link">Copy link</button></div>
-        <p class="note">Send your wallet address separately too, for example by phone, so your client can compare it. Setlora does not store this invoice: keep the link.</p>
+      <section class="card" id="link-panel" hidden aria-labelledby="link-title">
+        <h2 class="card-title" id="link-title">Your payment link</h2>
+        <div class="field"><label for="link-out">Share this with your client</label>
+          <div class="input-row"><input class="input mono" id="link-out" readonly /><button class="btn btn-primary" type="button" id="copy-link">Copy link</button></div></div>
+        <p class="fine" style="margin-top:10px">Also send your wallet address separately, for example by phone, so your client can compare it. Setlora does not store this invoice: keep the link.</p>
       </section>
     </div>
-    <div id="pay-view" hidden>
-      <div class="eyebrow">INVOICE RECEIVED</div>
-      <h1 id="pay-title">Checking this invoice…</h1>
-      <section class="panel" aria-labelledby="pay-title">
+    <div id="pay-view" hidden style="display:grid;gap:20px">
+      <div class="page-intro"><p class="eyebrow">Invoice received</p><h1 id="pay-title">Checking this invoice…</h1></div>
+      <section class="card" aria-labelledby="pay-title">
         <p id="pay-status" class="notice" role="status" aria-live="polite">Checking the supplier signature…</p>
-        <div id="pay-details" hidden>
+        <div id="pay-details" hidden style="margin-top:16px">
           <div class="details">
             <div><span>Amount</span><strong id="p-amount"></strong></div>
             <div><span>Invoice ID</span><strong id="p-id"></strong></div>
@@ -63,14 +75,18 @@
             <div class="full"><span>Addressed to</span><code id="p-payer"></code></div>
             <div class="full" id="p-desc-box"><span>Description</span><strong id="p-desc"></strong></div>
           </div>
-          <label class="confirm"><input type="checkbox" id="p-confirm" /> <span>I checked this wallet address with the supplier, using contact details I already had.</span></label>
-          <div class="actions"><button type="button" id="add-btn" disabled>Add to payment batch</button></div>
-          <p class="note">Adding an invoice pays nothing. You review and approve it in the payment workspace.</p>
+          <label class="checkline" style="margin-top:18px"><input type="checkbox" id="p-confirm" /> <span>I checked this wallet address with the supplier, using contact details I already had.</span></label>
+          <div class="hero-actions"><button class="btn btn-primary btn-lg" type="button" id="add-btn" disabled>Add to payment batch</button></div>
+          <p class="fine" style="margin-top:10px">Adding an invoice pays nothing. You review and confirm it in the payment workspace.</p>
         </div>
       </section>
     </div>
   </main>
-  <footer class="wrap">Setlora · <span id="foot-network"></span> · Not audited</footer>
+  <footer class="site-foot">
+    <span>Setlora · <span data-network-name>Portaldot</span> · <span data-network-note>Not audited</span></span>
+    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="https://github.com/Alike001/setlora">GitHub</a><a href="https://x.com/setlora_app">X</a><a href="/docs/security-and-limitations/">Security</a></nav>
+  </footer>
+  <script type="module" src="/src/site.js"></script>
   <script type="module" src="/src/invoice-page.js"></script>
 </body>
 </html>

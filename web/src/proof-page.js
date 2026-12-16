@@ -1,6 +1,7 @@
-import { ethers } from 'ethers';
+import { formatAmount } from './format.js';
 import { verifyPublicPayment } from './public-proof.js';
-const EXAMPLE_HASH = '0x0ea4730fc73f3842a80f3015ee682ffa2bc0c5312fccf272d9899ee3ec1e3c16';
+// The real 50-invoice V2 payment on the test network.
+const EXAMPLE_HASH = '0x5efa8e8dcf6e939ac3ffa0097befa1fe9c6341db04dc821942ca150270c30b8a';
 const $ = id => document.getElementById(id);
 const form = $('proof-form');
 const input = $('tx-hash');
@@ -24,21 +25,28 @@ function showProof(proof) {
   $('proof-payer').textContent = proof.payer;
   $('proof-contract').textContent = proof.contract;
   $('proof-block').textContent = String(proof.blockNumber);
-  $('proof-total').textContent = ethers.formatUnits(proof.total, proof.asset.decimals) + ' ' + proof.asset.symbol;
+  $('proof-total').textContent = formatAmount(proof.total, proof.asset.decimals) + ' ' + proof.asset.symbol;
   $('result-state').textContent = proof.status === 'confirmed' ? 'Verified' : 'Not verified';
   $('result-state').className = proof.status === 'confirmed' ? 'success-pill' : 'warning-pill';
   $('proof-detail').textContent = proof.reason;
   $('proof-detail').className = proof.status === 'confirmed' ? 'notice success' : 'notice warn';
   const list = $('proof-items');
   list.replaceChildren();
-  for (const item of proof.items) {
+  const SHOWN = 8; // Long batches start folded so the result stays readable.
+  proof.items.forEach((item, index) => {
     const row = document.createElement('div'); row.className = 'item';
     const info = document.createElement('div');
     const id = document.createElement('strong'); id.textContent = 'Invoice #' + item.invoice;
     const addr = document.createElement('code'); addr.textContent = item.recipient;
     info.append(id, addr);
-    const amount = document.createElement('strong'); amount.textContent = ethers.formatUnits(item.amount, proof.asset.decimals) + ' ' + proof.asset.symbol;
-    row.append(info, amount); list.append(row);
+    const amount = document.createElement('strong'); amount.textContent = formatAmount(item.amount, proof.asset.decimals) + ' ' + proof.asset.symbol;
+    row.append(info, amount); row.hidden = index >= SHOWN; list.append(row);
+  });
+  if (proof.items.length > SHOWN) {
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'btn btn-secondary btn-sm';
+    more.style.marginTop = '10px'; more.textContent = `Show all ${proof.items.length} invoices`;
+    more.addEventListener('click', () => { list.querySelectorAll('.item').forEach(r => { r.hidden = false; }); more.remove(); });
+    list.append(more);
   }
   latestVerifiedHash = proof.status === 'confirmed' ? proof.hash : null;
   copy.disabled = !latestVerifiedHash;

@@ -2,29 +2,64 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f7faf8" />
-  <meta name="description" content="Check native Portaldot V3 pUSD asset account records without connecting a wallet or signing." />
-  <title>Native account checker · Setlora</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f7f6" />
+  <meta name="description" content="Check a Portaldot account before you pay it. Read-only; no wallet needed." />
+  <title>Check a recipient · Setlora</title>
   <link rel="icon" type="image/svg+xml" href="/setlora-icon.svg" />
-  <link rel="stylesheet" href="/src/native.css" />
-  <link rel="stylesheet" href="/src/design-polish.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/src/base.css" />
+  <link rel="stylesheet" href="/src/site.css" />
 </head>
-<body class="polish-native">
-  <header class="header"><div class="wrap header-inner"><a class="brand" href="/">▣ <span>setlora</span></a><nav class="polish-nav" aria-label="Main navigation"><a href="/app.html">Send payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html" aria-current="page">Check recipient</a></nav></div></header>
-  <main class="wrap">
-    <div class="intro"><div class="eyebrow">PORTALDOT V3 / ACCOUNT LOOKUP</div><h1>Check an account <em>before you pay.</em></h1><p>Look up native account and pUSD information on the testnet. No wallet connection, token transfer or signature required.</p></div>
-    <section class="panel" aria-labelledby="lookup-title">
-      <div class="panel-heading"><div><div class="eyebrow">READ-ONLY LOOKUP</div><h2 id="lookup-title">Which account are you checking?</h2></div><span class="chip">pUSD · Asset 7777</span></div>
-      <form id="native-form"><label for="recipient">Native 5… or EVM 0x… address</label><div class="input-row"><input id="recipient" name="recipient" required autocomplete="off" spellcheck="false" placeholder="Paste a Portaldot account address" /><button type="submit" id="check">Check account</button></div></form>
-      <div class="examples"><span>Try verified testnet examples:</span><button type="button" data-address="5DrvqbnsxBeJj3LtLyehHRuRo9Ews751CkGneMb8kKxsv8Jg">Invoice #1001</button><button type="button" data-address="5EwJzdAdG1mx3w5oxL8ccDMpwqA1W81xPz54AF9Ga8bLBJK9">Invoice #1003</button></div>
-      <div id="lookup-status" class="notice" role="status" aria-live="polite">Account lookups read live storage. Results do not guarantee a future transfer will succeed.</div>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar site-top">
+    <a class="brand" href="/" aria-label="Setlora home"><img src="/setlora-icon.svg" alt="" width="30" height="30" /><span>setlora</span></a>
+    <nav class="nav-links" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html" aria-current="page">Check a recipient</a><a href="/docs/">Docs</a></nav>
+    <div class="topbar-right">
+      <span class="network-pill"><span class="dot" aria-hidden="true"></span><span data-network-name>Portaldot</span></span>
+      <a class="btn btn-primary open-app" href="/app.html">Open app</a>
+      <details class="menu">
+        <summary class="btn btn-secondary" aria-label="Menu">Menu ☰</summary>
+        <nav class="menu-panel" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html" aria-current="page">Check a recipient</a><a href="/docs/">Docs</a><a href="/">Home</a></nav>
+      </details>
+    </div>
+  </header>
+  <main id="main" class="page page-narrow" tabindex="-1">
+    <div class="page-intro">
+      <p class="eyebrow">Recipient checker · read-only</p>
+      <h1>Check an account <em>before you pay.</em></h1>
+      <p class="lead">See a Portaldot account's native balance and pUSD account state, and how its native and EVM addresses relate. No wallet, signature or transfer.</p>
+    </div>
+    <section class="card" aria-labelledby="lookup-title">
+      <div class="result-head"><h2 id="lookup-title">Which account?</h2><span class="tag">pUSD · asset 7777</span></div>
+      <form id="native-form" class="field">
+        <label for="recipient">Native 5… or EVM 0x… address</label>
+        <div class="input-row"><input class="input mono" id="recipient" name="recipient" required autocomplete="off" spellcheck="false" placeholder="Paste a Portaldot address" /><button class="btn btn-primary" type="submit" id="check">Check account</button></div>
+      </form>
+      <div class="chips" style="margin-top:14px" data-test-network-only><span>Examples:</span><button type="button" class="chip-btn" data-address="5DrvqbnsxBeJj3LtLyehHRuRo9Ews751CkGneMb8kKxsv8Jg">Invoice #1001 recipient</button><button type="button" class="chip-btn" data-address="5EwJzdAdG1mx3w5oxL8ccDMpwqA1W81xPz54AF9Ga8bLBJK9">Invoice #1003 recipient</button></div>
+      <div id="lookup-status" class="notice" role="status" aria-live="polite" style="margin-top:14px">Lookups read live chain storage. A result does not guarantee a future transfer will succeed.</div>
     </section>
-    <section id="lookup-results" class="panel" hidden aria-live="polite" aria-label="Account lookup results"><div class="eyebrow">ACCOUNT DETAILS</div><h2 id="lookup-result-title">Native account</h2><div id="account-data" class="detail-grid"></div><p id="lookup-assessment" class="notice"></p><p class="hint">This is a storage check, not a simulated transfer. Setlora's EVM payment workspace performs its own separate recipient transfer simulation.</p></section>
-    <p class="hint"><a href="/docs/check-recipient/">Read the recipient account guide ↗</a></p>
-    <section class="notes"><div><strong>Native vs EVM</strong><p>An EVM address can have a native AccountId32 representation. That does not make every native account a usable EVM recipient.</p></div><div><strong>Non-sufficient pUSD</strong><p>Asset 7777 does not maintain account existence on its own. Missing asset records need more checks, not an automatic payment.</p></div><div><strong>No automatic activation</strong><p>Setlora does not fund accounts, collect keys, or submit asset activation transactions from this screen.</p></div></section>
+    <section id="lookup-results" class="card" hidden aria-live="polite" aria-label="Account lookup results">
+      <h2 class="card-title" id="lookup-result-title">Native account</h2>
+      <div id="account-data" class="details"></div>
+      <p id="lookup-assessment" class="notice" style="margin-top:14px"></p>
+      <p class="fine" style="margin-top:10px">This is a storage check, not a simulated transfer. The payment workspace runs its own transfer check for every recipient.</p>
+    </section>
+    <div class="info-grid">
+      <div><strong>Native and EVM</strong><p>An EVM address has a native form, but not every native account is a usable EVM recipient.</p></div>
+      <div><strong>Non-sufficient pUSD</strong><p>pUSD cannot keep an account alive on its own, so a missing asset account needs more checks.</p></div>
+      <div><strong>Nothing is changed</strong><p>Setlora never funds or activates accounts, asks for keys, or sends anything from this page.</p></div>
+    </div>
+    <p class="fine"><a href="/docs/check-recipient/">Read the recipient guide</a></p>
   </main>
-  <footer class="wrap">Setlora · Portaldot V3 Testnet · Read-only · Not audited</footer>
+  <footer class="site-foot">
+    <span>Setlora · <span data-network-name>Portaldot</span> · <span data-network-note>Not audited</span></span>
+    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="https://github.com/Alike001/setlora">GitHub</a><a href="https://x.com/setlora_app">X</a><a href="/docs/security-and-limitations/">Security</a></nav>
+  </footer>
+  <script type="module" src="/src/site.js"></script>
   <script type="module" src="/src/native-page.js"></script>
 </body>
 </html>

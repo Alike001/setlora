@@ -96,3 +96,11 @@ test('batch limit is exact, optional on testnet, and fails closed when malformed
   assert.throws(() => run('25', 25n * 10n ** 18n + 1n, pot), /limit/);
   for (const bad of ['abc', '-1', '1e3', '0', '0.0', '1.0000001', ' 5']) assert.throws(() => run(bad, 1n), /invalid/, bad);
 });
+test('display amounts are grouped and never rounded', async () => {
+  const { formatAmount } = await import('../src/format.js');
+  assert.equal(formatAmount(1850000000n, 6), '1,850.00');
+  assert.equal(formatAmount(1n, 6), '0.000001');
+  assert.equal(formatAmount(1234567890123n, 6), '1,234,567.890123');
+  assert.equal(formatAmount(10000n, 18), '0.00000000000001');
+  assert.equal(formatAmount(0n, 6), '0.00');
+});
