@@ -86,6 +86,26 @@ async function batches(accounts, native) {
     const u = await user(accounts[0]);
     await u.page.goto(`${base}/app.html#pay`); await u.connect(); await u.connected();
     await u.csv(rows(51), 0); await u.see('review-status', 'Maximum 50'); ok('51 invoices refused');
+    if (!native) {
+      await u.page.reload(); await u.connected();
+      await u.page.waitForFunction(() => !document.getElementById('try-sample').hidden);
+      await u.page.click('#try-sample'); assert.equal(await u.page.locator('#invoice-rows tr').count(), 3);
+      assert.match(await u.page.inputValue('#setlora-invoice-0'), /SAMPLE-1/); assert(await u.page.locator('#try-sample').isHidden()); ok('sample invoices fill the table, then the button hides');
+      await u.page.fill('#setlora-recipient-0', '0x123'); await u.page.locator('#setlora-recipient-0').blur();
+      await u.see('invoice-rows', '40 more characters'); assert.equal(await u.page.getAttribute('#setlora-recipient-0', 'aria-invalid'), 'true');
+      await u.page.fill('#setlora-recipient-0', recipients[0]); assert.equal(await u.page.locator('.field-error').count(), 0); ok('field errors appear on leaving a field and clear on fixing it');
+      const tsv = [['Invoice', 'Recipient', 'Amount'], ['PASTE-1', recipients[1], amount], ['PASTE-2', recipients[1], amount], ['PASTE-3', recipients[2], amount]].map(r => r.join('\t')).join('\n');
+      await u.page.evaluate(() => { location.hash = '#pay'; });
+      await u.page.locator('#setlora-invoice-1').evaluate((el, text) => { const d = new DataTransfer(); d.setData('text/plain', text); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, tsv);
+      await u.see('review-status', 'Pasted 3 invoices'); assert.equal(await u.page.locator('#invoice-rows tr').count(), 6);
+      assert.equal(await u.page.inputValue('#setlora-invoice-1'), 'SAMPLE-2'); assert.equal(await u.page.inputValue('#setlora-invoice-2'), 'PASTE-1');
+      assert.equal(await u.page.inputValue('#setlora-invoice-5'), 'SAMPLE-3'); ok('spreadsheet rows paste after the row, never overwriting it');
+      for (const i of [0, 2]) await u.page.locator('#invoice-rows button.delete').first().click();
+      await u.page.locator('#invoice-rows button.delete').last().click();
+      await u.page.click('#review'); await u.see('review-status', 'Approve exactly|Ready for explicit');
+      await u.see('duplicate-warning', 'PASTE-1 and PASTE-2'); ok('same wallet and amount under two IDs is flagged before paying');
+      await u.edit();
+    }
     await u.csv([['BIG-1', recipients[0], '101']]); await u.page.click('#review'); await u.see('review-status', 'over the current limit');
     assert.equal(await u.page.locator('#settle').isDisabled(), true); ok('batch over the launch limit refused');
     await u.csv(rows(50)); await u.page.click('#review'); await u.see('review-status', 'Approve exactly|Ready for explicit');

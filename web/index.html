@@ -37,23 +37,21 @@
           <a class="btn btn-primary btn-lg" href="/app.html#pay">Start a payment</a>
           <a class="btn btn-secondary btn-lg" href="/invoice.html">Create an invoice</a>
         </div>
+        <ul class="ticks"><li>Try it without a wallet</li><li>No Setlora fees</li><li>Open source</li></ul>
         <p class="proof-line" data-test-network-only>Proven with a real 50-invoice payment. <a href="/proof.html?tx=0x5efa8e8dcf6e939ac3ffa0097befa1fe9c6341db04dc821942ca150270c30b8a">Verify it yourself →</a></p>
       </div>
-      <div class="mock" role="img" aria-label="Example of a Setlora batch: three invoices paid together in one transaction">
-        <div class="mock-head"><strong>November payouts</strong><span class="mock-tag">Example</span></div>
-        <div class="mock-row"><span class="avatar av1">AD</span><div><b>Ada Design Studio</b><small>ACME-2026-041</small></div><b>1,200.00</b></div>
-        <div class="mock-row"><span class="avatar av2">KS</span><div><b>Kola Supplies</b><small>KOLA-118</small></div><b>2,450.00</b></div>
-        <div class="mock-row"><span class="avatar av3">ME</span><div><b>Mira Events</b><small>MIRA-2026-07</small></div><b>800.00</b></div>
-        <div class="mock-total"><span class="fine">3 invoices · one transaction</span><strong>4,450.00</strong></div>
-        <div class="mock-foot"><span aria-hidden="true">✓</span>Paid together. Verified on-chain.</div>
-      </div>
+      <figure class="shot">
+        <div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span>setlora.pages.dev/app</span></div>
+        <img src="/product-review.jpg" width="1280" height="800" alt="Setlora's review screen: eight invoices totalling 7,271.50, every recipient checked, ready to approve and pay" fetchpriority="high" />
+        <figcaption>The real review screen, with sample invoices</figcaption>
+      </figure>
     </section>
 
     <section class="stats" aria-label="Setlora in numbers">
       <div class="stat"><strong>50</strong><span>invoices per batch</span></div>
       <div class="stat"><strong>1</strong><span>transaction for the whole batch</span></div>
-      <div class="stat"><strong>0</strong><span>keys or funds held by Setlora</span></div>
-      <div class="stat"><strong>All</strong><span>payments settle, or none do</span></div>
+      <div class="stat"><strong>&lt;1 POT</strong><span>network fee for our real 50-invoice payment</span></div>
+      <div class="stat"><strong>~15 s</strong><span>until a payment is final</span></div>
     </section>
 
     <section class="section" id="why" aria-labelledby="why-title">
@@ -67,12 +65,18 @@
 
     <section class="section" id="how" aria-labelledby="how-title">
       <div class="section-head"><p class="eyebrow">How it works</p><h2 id="how-title">From invoice to verified receipt.</h2></div>
-      <ol class="steps">
+      <div class="split">
+        <figure class="shot">
+          <div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span>Payment status</span></div>
+          <img src="/product-paid.jpg" width="1280" height="800" loading="lazy" alt="Setlora's payment complete screen: 7,271.50 paid to eight invoices in one transaction, verified on-chain, with buttons to copy a proof link or download the receipt" />
+        </figure>
+        <ol class="steps steps-stack">
         <li><strong>Add invoices</strong><p>Open a supplier's signed link, import a CSV, or type them in.</p></li>
         <li><strong>Review</strong><p>Setlora checks IDs, your balance and every recipient. Nothing is sent.</p></li>
         <li><strong>Pay once</strong><p>Approve the exact total, then confirm one transaction for the whole batch.</p></li>
         <li><strong>Prove it</strong><p>Download the receipt or share a public verification link.</p></li>
       </ol>
+      </div>
     </section>
 
     <section class="section" id="status" aria-labelledby="status-title">
@@ -83,6 +87,7 @@
         <div><span>Real 10- and 50-invoice payments, verified</span><b class="ok">Done</b></div>
         <div><span>Portaldot mainnet</span><b class="soon">Coming</b></div>
         <div><span>Independent security audit</span><b class="soon">Not yet</b></div>
+        <div><span>Setlora holds your keys or funds</span><b class="ok">Never</b></div>
       </div>
     </section>
 
