@@ -17,13 +17,13 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar site-top">
     <a class="brand" href="/" aria-label="Setlora home"><img src="/setlora-icon.svg" alt="" width="30" height="30" /><span>setlora</span></a>
-    <nav class="nav-links" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/docs/">Docs</a></nav>
+    <nav class="nav-links" aria-label="Main"><a href="/#features">Features</a><a href="/#use-cases">Use cases</a><a href="/#pricing">Pricing</a><a href="/invoice.html">Send an invoice</a><a href="/proof.html">Verify a payment</a><a href="/docs/">Docs</a></nav>
     <div class="topbar-right">
       <span class="network-pill"><span class="dot" aria-hidden="true"></span><span data-network-name>Portaldot</span></span>
       <a class="btn btn-primary open-app" href="/app.html">Open app</a>
       <details class="menu">
         <summary class="btn btn-secondary" aria-label="Menu">Menu ☰</summary>
-        <nav class="menu-panel" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/docs/">Docs</a><a href="/">Home</a></nav>
+        <nav class="menu-panel" aria-label="Main"><a href="/">Home</a><a href="/#features">Features</a><a href="/#use-cases">Use cases</a><a href="/#pricing">Pricing</a><a href="/invoice.html">Send an invoice</a><a href="/proof.html">Verify a payment</a><a href="/docs/">Docs</a><a href="/native.html">Check a recipient</a><a class="btn btn-primary" href="/app.html">Open app</a></nav>
       </details>
     </div>
   </header>
@@ -35,7 +35,7 @@
         <p class="lead" style="margin-top:16px">Setlora pays up to 50 invoices in a single all-or-nothing transaction on Portaldot. Suppliers send signed invoices, the contract refuses to pay an invoice twice, and anyone can verify the receipt.</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" href="/app.html#pay">Start a payment</a>
-          <a class="btn btn-secondary btn-lg" href="/invoice.html">Create an invoice</a>
+          <a class="btn btn-secondary btn-lg" href="/invoice.html">Send an invoice</a>
         </div>
         <ul class="ticks"><li>Try it without a wallet</li><li>No Setlora fees</li><li>Open source</li></ul>
         <p class="proof-line" data-test-network-only>Proven with a real 50-invoice payment. <a href="/proof.html?tx=0x5efa8e8dcf6e939ac3ffa0097befa1fe9c6341db04dc821942ca150270c30b8a">Verify it yourself →</a></p>
@@ -47,6 +47,13 @@
       </figure>
     </section>
 
+    <ul class="trust" aria-label="Facts about Setlora">
+      <li><b>Built on</b> Portaldot</li>
+      <li><b>Open source</b> MIT licence</li>
+      <li><b>Self-custody</b> your wallet signs everything</li>
+      <li><b>Verifiable</b> public on-chain receipts</li>
+    </ul>
+
     <section class="stats" aria-label="Setlora in numbers">
       <div class="stat"><strong>50</strong><span>invoices per batch</span></div>
       <div class="stat"><strong>1</strong><span>transaction for the whole batch</span></div>
@@ -55,11 +62,46 @@
     </section>
 
     <section class="section" id="why" aria-labelledby="why-title">
-      <div class="section-head"><p class="eyebrow">Why Setlora</p><h2 id="why-title">Paying people is easy. <em>Proving who was paid is not.</em></h2></div>
+      <div class="section-head"><p class="eyebrow">The problem</p><h2 id="why-title">Paying people is easy. <em>Proving who was paid is not.</em></h2>
+        <p class="lead">Paying 30 contributors usually means 30 wallet transfers, a spreadsheet, and screenshots in a chat. Setlora turns that into one checked batch with a receipt.</p></div>
+      <div class="compare" role="table" aria-label="Paying by hand compared with Setlora">
+        <div class="compare-row compare-head" role="row"><span role="columnheader">Paying by hand</span><span role="columnheader">With Setlora</span></div>
+        <div class="compare-row" role="row"><span role="cell">One wallet transfer per person</span><span role="cell">One transaction for up to 50 invoices</span></div>
+        <div class="compare-row" role="row"><span role="cell">Some transfers succeed, some fail</span><span role="cell">All payments settle, or none do</span></div>
+        <div class="compare-row" role="row"><span role="cell">Addresses copied from chat messages</span><span role="cell">Amounts and addresses signed by the supplier</span></div>
+        <div class="compare-row" role="row"><span role="cell">The same bill paid twice by mistake</span><span role="cell">The contract refuses a paid invoice ID</span></div>
+        <div class="compare-row" role="row"><span role="cell">Screenshots as proof</span><span role="cell">A receipt anyone can verify on-chain</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="use-cases" aria-labelledby="use-title">
+      <div class="section-head"><p class="eyebrow">Who it is for</p><h2 id="use-title">Built for anyone who pays many people.</h2></div>
       <div class="features">
-        <article class="feature"><span class="ico" aria-hidden="true">✎</span><h3>Invoices nobody can alter</h3><p>Suppliers sign their invoice with the wallet they want to be paid into. Change the amount or address and Setlora blocks the payment.</p></article>
-        <article class="feature"><span class="ico" aria-hidden="true">⧉</span><h3>No paying the same invoice twice</h3><p>The contract records every invoice ID it settles for your wallet and refuses to pay it again, even if you retype it differently.</p></article>
-        <article class="feature"><span class="ico" aria-hidden="true">✓</span><h3>Receipts, not screenshots</h3><p>A payment counts as done only once its block is final and every invoice event matches. Share a link anyone can check.</p></article>
+        <article class="feature"><span class="ico" aria-hidden="true">◎</span><h3>Teams and DAOs</h3><p>Pay contributors and grant recipients each month in one batch, with an invoice ID per person and a public receipt for your community.</p></article>
+        <article class="feature"><span class="ico" aria-hidden="true">✎</span><h3>Agencies and studios</h3><p>Collect signed invoices from freelancers, check every amount and address, and settle the whole month's work in one go.</p></article>
+        <article class="feature"><span class="ico" aria-hidden="true">⧉</span><h3>Businesses and suppliers</h3><p>Send a supplier-signed payment link to your clients, or pay your own suppliers without ever paying the same bill twice.</p></article>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="section-head"><p class="eyebrow">Features</p><h2 id="features-title">Everything between the invoice and the receipt.</h2></div>
+      <div class="feature-row">
+        <figure class="shot"><div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span>New payment</span></div><img src="/product-invoices.jpg" width="1280" height="800" loading="lazy" alt="Setlora's invoice table with eight invoices, their recipients and amounts, and a total bar with a Review button" /></figure>
+        <div class="feature-copy"><p class="eyebrow">Batch payments</p><h3>Up to 50 invoices, one confirmation.</h3>
+          <ul class="checklist"><li>Paste rows straight from a spreadsheet, import a CSV or type them in</li><li>Problems show on the field as you go, before anything is sent</li><li>Every recipient is checked before you approve</li><li>Pay in native POT or a token, all or nothing</li></ul>
+          <a class="text-link" href="/app.html#pay">Start a payment →</a></div>
+      </div>
+      <div class="feature-row reverse">
+        <figure class="shot"><div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span>Invoice received</span></div><img src="/feat-invoice.jpg" width="1280" height="800" loading="lazy" alt="A signed invoice from Ada Design Studio for 1,200.00, showing the payout wallet that signed it and an Add to payment batch button" /></figure>
+        <div class="feature-copy"><p class="eyebrow">Signed invoices</p><h3>Invoices nobody can alter.</h3>
+          <ul class="checklist"><li>Suppliers sign with the wallet they want to be paid into; signing is free</li><li>Share a link; the client pays with every detail filled in</li><li>Change the amount, address or ID and Setlora blocks the payment</li><li>Invoice details never reach Setlora's servers</li></ul>
+          <a class="text-link" href="/invoice.html">Create an invoice →</a></div>
+      </div>
+      <div class="feature-row">
+        <figure class="shot"><div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span>Verify a payment</span></div><img src="/feat-proof.jpg" width="1280" height="800" loading="lazy" alt="Setlora's public verifier showing a verified payment: network, token, total, payer, contract and the invoices paid" /></figure>
+        <div class="feature-copy"><p class="eyebrow">Verifiable receipts</p><h3>Proof anyone can check.</h3>
+          <ul class="checklist"><li>Paste a transaction hash; no wallet needed</li><li>Checks the receipt, every invoice event, the total and block finality</li><li>Share a verification link or download the receipt</li><li>An RPC outage is never reported as a failed payment</li></ul>
+          <a class="text-link" href="/proof.html">Verify a payment →</a></div>
       </div>
     </section>
 
@@ -71,34 +113,83 @@
           <img src="/product-paid.jpg" width="1280" height="800" loading="lazy" alt="Setlora's payment complete screen: 7,271.50 paid to eight invoices in one transaction, verified on-chain, with buttons to copy a proof link or download the receipt" />
         </figure>
         <ol class="steps steps-stack">
-        <li><strong>Add invoices</strong><p>Open a supplier's signed link, import a CSV, or type them in.</p></li>
-        <li><strong>Review</strong><p>Setlora checks IDs, your balance and every recipient. Nothing is sent.</p></li>
-        <li><strong>Pay once</strong><p>Approve the exact total, then confirm one transaction for the whole batch.</p></li>
-        <li><strong>Prove it</strong><p>Download the receipt or share a public verification link.</p></li>
-      </ol>
+          <li><strong>Add invoices</strong><p>Open a supplier's signed link, paste from a spreadsheet, or type them in.</p></li>
+          <li><strong>Review</strong><p>Setlora checks IDs, your balance and every recipient. Nothing is sent.</p></li>
+          <li><strong>Pay once</strong><p>Confirm one transaction for the whole batch in your own wallet.</p></li>
+          <li><strong>Prove it</strong><p>Download the receipt or share a public verification link.</p></li>
+        </ol>
       </div>
     </section>
 
-    <section class="section" id="status" aria-labelledby="status-title">
-      <div class="section-head"><p class="eyebrow">Where Setlora stands</p><h2 id="status-title">Honest status.</h2><p class="lead">Setlora is new software that has not been independently audited. Do not use it for funds you cannot afford to lose.</p></div>
-      <div class="status-list">
-        <div><span>50-invoice batches, contract V2</span><b class="ok">Live on test network</b></div>
-        <div><span>Supplier-signed invoices</span><b class="ok">Live on test network</b></div>
-        <div><span>Real 10- and 50-invoice payments, verified</span><b class="ok">Done</b></div>
-        <div><span>Portaldot mainnet</span><b class="soon">Coming</b></div>
-        <div><span>Independent security audit</span><b class="soon">Not yet</b></div>
-        <div><span>Setlora holds your keys or funds</span><b class="ok">Never</b></div>
+    <section class="section" id="security" aria-labelledby="security-title">
+      <div class="section-head"><p class="eyebrow">Security</p><h2 id="security-title">Your wallet stays in charge.</h2>
+        <p class="lead">Setlora is new software that has not been independently audited. Here is exactly what protects you, and what does not exist yet.</p></div>
+      <div class="security-grid">
+        <ul class="checklist big">
+          <li><b>Self-custody.</b> Setlora never holds keys or funds; your wallet signs every step.</li>
+          <li><b>All or nothing.</b> If any payment in a batch fails, the whole batch is reversed.</li>
+          <li><b>No double payments.</b> The contract records every invoice ID it settles for your wallet.</li>
+          <li><b>Exact approvals.</b> Token approval is for the batch total only, never unlimited.</li>
+          <li><b>Final means final.</b> A payment counts as done only once its block can no longer change.</li>
+          <li><b>No owner, no upgrades.</b> The contract has no admin, fee or pause switch.</li>
+        </ul>
+        <div class="status-list" aria-label="Status">
+          <div><span>50-invoice batches, contract V2</span><b class="ok">Live on test network</b></div>
+          <div><span>Supplier-signed invoices</span><b class="ok">Live on test network</b></div>
+          <div><span>Real 10- and 50-invoice payments, verified</span><b class="ok">Done</b></div>
+          <div><span>Portaldot mainnet</span><b class="soon">Coming</b></div>
+          <div><span>Independent security audit</span><b class="soon">Not yet</b></div>
+          <a class="text-link" href="/docs/security-and-limitations/">Read the security notes →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="pricing" aria-labelledby="pricing-title">
+      <div class="section-head"><p class="eyebrow">Pricing</p><h2 id="pricing-title">Free. You pay only the network fee.</h2></div>
+      <div class="pricing">
+        <div class="price-card">
+          <p class="eyebrow">Setlora</p>
+          <p class="price"><strong>0</strong> <span>Setlora fees</span></p>
+          <ul class="checklist"><li>Unlimited batches of up to 50 invoices</li><li>Unlimited signed invoices and payment links</li><li>Public verification and receipts</li><li>No sign-up or account</li></ul>
+          <a class="btn btn-primary btn-lg" href="/app.html#pay">Start a payment</a>
+        </div>
+        <div class="price-note">
+          <h3>What you do pay</h3>
+          <p>Portaldot's network fee for each transaction, paid in POT from your own wallet. Our real 50-invoice payment cost under 1 POT in fees on the test network.</p>
+          <p>Paying with a token rather than POT adds one approval transaction, so two fees in total.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="section-head"><p class="eyebrow">FAQ</p><h2 id="faq-title">Questions, answered.</h2></div>
+      <div class="faq">
+        <details><summary>What do I need to start?</summary><p>An EVM wallet such as MetaMask, connected to Portaldot, with POT for network fees and the asset you want to pay in. You can explore everything, including sample invoices, without a wallet.</p></details>
+        <details><summary>Which wallets work?</summary><p>Browser wallets that support EVM networks, such as MetaMask. Support for the native Portaldot Wallet is in development.</p></details>
+        <details><summary>Does Setlora hold my money?</summary><p>No. Payments go straight from your wallet to each recipient through the Setlora contract, which keeps no balance and has no owner.</p></details>
+        <details><summary>What happens if one payment fails?</summary><p>The whole batch is reversed, so nobody is paid and no invoice is marked as paid. You can fix the problem and try again.</p></details>
+        <details><summary>Can the same invoice be paid twice?</summary><p>Not by the same wallet: the contract refuses an invoice ID it has already settled, even if you type it differently. A different ID for the same bill is a different invoice, which is why Setlora also warns about matching wallets and amounts.</p></details>
+        <details><summary>How do signed invoices work?</summary><p>The supplier signs the invoice details with their payout wallet and sends you a link. Setlora checks the signature and blocks payment if anything was changed. A signature proves the wallet approved the invoice, not who owns it, so confirm the address with the supplier.</p></details>
+        <details><summary>Has Setlora been audited?</summary><p>Not yet. The contracts are open source with automated tests, and real payments have been verified on the test network, but there has been no independent audit. Start with small amounts.</p></details>
+        <details><summary>Is Setlora on mainnet?</summary><p>Not yet. It runs on Portaldot's test network today, and the mainnet launch is being prepared.</p></details>
       </div>
     </section>
 
     <section class="cta">
-      <div><h2>Run your next payout in one go.</h2><p style="margin-top:8px">Look around without a wallet. Paying needs a wallet and your explicit confirmation.</p></div>
-      <a class="btn btn-primary btn-lg" href="/app.html">Open Setlora</a>
+      <div><h2>Run your next payout in one go.</h2><p style="margin-top:8px">Explore without a wallet. Paying needs a wallet and your confirmation.</p></div>
+      <a class="btn btn-primary btn-lg" href="/app.html#pay">Start a payment</a>
     </section>
   </main>
-  <footer class="site-foot">
-    <span>Setlora · <span data-network-name>Portaldot</span> · <span data-network-note>Not audited</span></span>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="https://github.com/Alike001/setlora">GitHub</a><a href="https://x.com/setlora_app">X</a><a href="/docs/security-and-limitations/">Security</a></nav>
+  <footer class="site-foot-full">
+    <div class="foot-grid">
+      <div class="foot-brand"><a class="brand" href="/" aria-label="Setlora home"><img src="/setlora-icon.svg" alt="" width="28" height="28" /><span>setlora</span></a>
+        <p>Invoice-aware batch payments with verifiable receipts, built on Portaldot.</p>
+        <p class="fine"><span data-network-name>Portaldot</span> · <span data-network-note>Not audited</span></p></div>
+      <nav aria-label="Product"><h2>Product</h2><a href="/app.html#pay">Start a payment</a><a href="/invoice.html">Send an invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/app.html#history">Payment history</a></nav>
+      <nav aria-label="Resources"><h2>Resources</h2><a href="/docs/getting-started/">Getting started</a><a href="/docs/send-payments/">Send payments</a><a href="/docs/signed-invoices/">Signed invoices</a><a href="/docs/troubleshooting/">Troubleshooting</a><a href="/docs/">All docs</a></nav>
+      <nav aria-label="Trust"><h2>Trust</h2><a href="/#security">Security</a><a href="/docs/security-and-limitations/">Limitations</a><a href="https://github.com/Alike001/setlora">Source code</a><a href="https://github.com/Alike001/setlora/blob/main/LICENSE">MIT licence</a></nav>
+      <nav aria-label="Community"><h2>Community</h2><a href="https://x.com/setlora_app">X (Twitter)</a><a href="https://github.com/Alike001/setlora/issues">Report an issue</a><a href="https://x.com/PortaldotL0">Portaldot</a></nav>
+    </div>
   </footer>
   <script type="module" src="/src/site.js"></script>
 </body>
