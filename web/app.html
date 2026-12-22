@@ -106,9 +106,10 @@
         <div class="pane-head">
           <div>
             <h1>Who are you paying?</h1>
-            <p>Up to <span id="max-invoices">10</span> invoices per batch. Invoice IDs must be new for your wallet.</p>
+            <p>Up to <span id="max-invoices">10</span> invoices per batch. Invoice IDs must be new for your wallet. Tip: paste rows straight from a spreadsheet.</p>
           </div>
           <div class="pane-actions">
+            <button class="btn btn-ghost" type="button" id="try-sample">Try sample invoices</button>
             <button class="btn btn-secondary" type="button" id="import-csv">Import CSV</button>
             <input type="file" id="csvfile" accept=".csv,text/csv" hidden>
             <button class="btn btn-secondary" id="add">+ Add row</button>
@@ -151,6 +152,7 @@
             </div>
             <div class="card">
               <h2 class="card-title">Invoices</h2>
+              <p id="duplicate-warning" class="message warn" role="status" hidden></p>
               <div id="review-items" class="review-items" aria-live="polite"></div>
             </div>
           </div>

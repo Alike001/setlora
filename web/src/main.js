@@ -5,6 +5,7 @@ import { validateInvoices, parseReference } from './invoice.js';
 import { PROTOCOLS } from './protocol.js';
 import { INBOX_KEY, decodeInvoice, assertPayable, addInvoiceRow, signedState, suspectedRenames, readSigned, saveSigned, dropSigned } from './signed-invoice.js';
 import { formatAmount } from './format.js';
+import { parsePastedRows, fieldProblem, likelyDuplicates, addressHue, sampleRows } from './ux.js';
 import { applyAssetLabel } from './asset-label.js';
 import { parseCsv } from './csv.js';
 import { connect, restoreWallet, assertActiveWallet, batchRead, deploymentFor, readWallet, checkAlreadySettled, approveExactAmount, sendBatch, verifySettlement, recoverHistoricalSettlement, preflightRecipients, preflightWholeBatch } from './chain.js';
@@ -345,14 +346,59 @@ function renderRecipientChecks(result) {
 function renderReviewItems(batch) {
   const container = $('review-items');
   container.replaceChildren();
+  const warning = $('duplicate-warning');
+  warning.replaceChildren(); warning.hidden = true;
   if (!batch) return;
+  const pairs = likelyDuplicates(batch.items);
+  if (pairs.length) {
+    warning.hidden = false;
+    warning.textContent = `Possible duplicate: ${pairs.map(([a, b]) => `${a.invoice} and ${b.invoice}`).join(', ')} pay the same amount to the same wallet. Check they are different bills before paying.`;
+  }
   const signed = signedInvoices();
   for (const item of batch.items) {
     const entry = document.createElement('div'); entry.className = 'review-item';
-    const id = document.createElement('span'); id.textContent = `Invoice #${item.invoice} → ${shorten(item.recipient)}${signedState(item, signed).state === 'signed' ? ' · ✓ signed by this wallet' : ''}`;
+    const dot = document.createElement('span'); dot.className = 'addr-dot'; dot.setAttribute('aria-hidden', 'true');
+    dot.style.setProperty('--hue', addressHue(item.recipient));
+    entry.append(dot);
+    const id = document.createElement('span');
+    const head = document.createElement('strong'); head.className = 'review-payee';
+    head.textContent = item.note || `Invoice ${item.invoice}`;
+    const sub = document.createElement('small');
+    sub.textContent = `${item.note ? `#${item.invoice} · ` : ''}${shorten(item.recipient)}${signedState(item, signed).state === 'signed' ? ' · ✓ signed by this wallet' : ''}`;
+    id.append(head, sub);
     const amount = document.createElement('strong'); amount.textContent = `${amountText(item.amount)} ${ASSET.symbol}`;
     entry.append(id, amount); container.append(entry);
   }
+}
+function clearFieldProblem(input) {
+  input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby');
+  input.parentElement.querySelector('.field-error')?.remove();
+}
+function showFieldProblem(input, problem) {
+  clearFieldProblem(input);
+  if (!problem) return;
+  const note = document.createElement('span');
+  note.className = 'field-error'; note.id = `${input.id}-error`; note.textContent = problem;
+  input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', note.id);
+  input.after(note);
+}
+const blankRow = row => !['invoice', 'recipient', 'amount', 'note'].some(f => String(row[f] ?? '').trim());
+function pasteRows(event, index) {
+  if (busy) return;
+  let pasted;
+  try { pasted = parsePastedRows(event.clipboardData?.getData('text'), MAX_INVOICES); }
+  catch (error) { event.preventDefault(); showError(error); return; }
+  if (!pasted) return;
+  event.preventDefault();
+  const before = rows.slice(0, index).concat(blankRow(rows[index]) ? [] : [rows[index]]);
+  const after = rows.slice(index + 1).filter(row => !blankRow(row));
+  const next = [...before, ...pasted, ...after];
+  if (next.length > MAX_INVOICES) { showError(new Error(`That would make ${next.length} invoices; a batch holds at most ${MAX_INVOICES}.`)); return; }
+  rows = next; renderRows(); resetReview(); persistDraft();
+  setMessage($('review-status'), `Pasted ${pasted.length} invoice${pasted.length === 1 ? '' : 's'}. Check them, then review the batch.`, 'good');
+}
+function updateSampleButton() {
+  $('try-sample').hidden = rows.some(row => !blankRow(row));
 }
 function renderRows() {
   const tbody = $('invoice-rows'); tbody.replaceChildren();
@@ -370,7 +416,12 @@ function renderRows() {
       input.type = 'text'; input.placeholder = placeholder; input.value = item[key] || '';
       input.inputMode = inputMode; input.setAttribute('aria-label', `${title} for row ${idx + 1}`);
       input.maxLength = key === 'note' ? 100 : 128;
-      input.addEventListener('input', () => { input.removeAttribute('aria-invalid'); rows[idx][key] = input.value; resetReview(); persistDraft(); });
+      input.addEventListener('input', () => { clearFieldProblem(input); rows[idx][key] = input.value; resetReview(); persistDraft(); });
+      // Say what is wrong with a field as soon as the payer leaves it.
+      input.addEventListener('blur', () => showFieldProblem(input, fieldProblem(key, input.value,
+        { protocol: PROTOCOL, decimals: ASSET.inputDecimals, isAddress: ethers.isAddress })));
+      // Rows copied from a spreadsheet fill the table instead of landing in one box.
+      input.addEventListener('paste', event => pasteRows(event, idx));
       td.className = `invoice-field invoice-field--${key}`;
 
       const label = document.createElement('label');
@@ -392,7 +443,7 @@ function renderRows() {
     button.addEventListener('click', () => { forgetSigned(rows[idx]); rows.splice(idx, 1); if (!rows.length) rows.push({ ...EMPTY_ROW }); renderRows(); resetReview(); persistDraft(); });
     del.append(button); tr.append(del); tbody.append(tr);
   });
-  updateSummary(); buttons();
+  updateSummary(); buttons(); updateSampleButton();
 }
 function setBusy(value) {
   busy = value; buttons();
@@ -1241,6 +1292,12 @@ $('confirm-clear-draft').addEventListener('click', () => {
   rows = [{ ...EMPTY_ROW }]; renderRows(); resetReview();
   draftStatus(key ? 'Draft cleared from this browser.' : 'Entries cleared. Connect to save drafts.');
   $('clear-draft').focus();
+});
+$('try-sample').addEventListener('click', () => {
+  if (busy) return;
+  rows = sampleRows(PROTOCOL, () => ethers.getAddress(ethers.hexlify(ethers.randomBytes(20))));
+  renderRows(); resetReview(); persistDraft();
+  setMessage($('review-status'), 'Sample invoices added to random addresses. Explore the review freely; replace them with real invoices before paying anyone.', 'warn');
 });
 $('add').addEventListener('click', () => { if (rows.length < MAX_INVOICES) { rows.push({ ...EMPTY_ROW }); renderRows(); resetReview(); persistDraft(); } });
 $('import-csv').addEventListener('click', () => {
