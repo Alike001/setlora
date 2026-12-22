@@ -17,13 +17,13 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar site-top">
     <a class="brand" href="/" aria-label="Setlora home"><img src="/setlora-icon.svg" alt="" width="30" height="30" /><span>setlora</span></a>
-    <nav class="nav-links" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html" aria-current="page">Check a recipient</a><a href="/docs/">Docs</a></nav>
+    <nav class="nav-links" aria-label="Main"><a href="/#features">Features</a><a href="/#use-cases">Use cases</a><a href="/#pricing">Pricing</a><a href="/invoice.html">Send an invoice</a><a href="/proof.html">Verify a payment</a><a href="/docs/">Docs</a></nav>
     <div class="topbar-right">
       <span class="network-pill"><span class="dot" aria-hidden="true"></span><span data-network-name>Portaldot</span></span>
       <a class="btn btn-primary open-app" href="/app.html">Open app</a>
       <details class="menu">
         <summary class="btn btn-secondary" aria-label="Menu">Menu ☰</summary>
-        <nav class="menu-panel" aria-label="Main"><a href="/app.html">Payments</a><a href="/invoice.html">Create invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html" aria-current="page">Check a recipient</a><a href="/docs/">Docs</a><a href="/">Home</a></nav>
+        <nav class="menu-panel" aria-label="Main"><a href="/">Home</a><a href="/#features">Features</a><a href="/#use-cases">Use cases</a><a href="/#pricing">Pricing</a><a href="/invoice.html">Send an invoice</a><a href="/proof.html">Verify a payment</a><a href="/docs/">Docs</a><a href="/native.html">Check a recipient</a><a class="btn btn-primary" href="/app.html">Open app</a></nav>
       </details>
     </div>
   </header>
@@ -55,9 +55,16 @@
     </div>
     <p class="fine"><a href="/docs/check-recipient/">Read the recipient guide</a></p>
   </main>
-  <footer class="site-foot">
-    <span>Setlora · <span data-network-name>Portaldot</span> · <span data-network-note>Not audited</span></span>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="https://github.com/Alike001/setlora">GitHub</a><a href="https://x.com/setlora_app">X</a><a href="/docs/security-and-limitations/">Security</a></nav>
+  <footer class="site-foot-full">
+    <div class="foot-grid">
+      <div class="foot-brand"><a class="brand" href="/" aria-label="Setlora home"><img src="/setlora-icon.svg" alt="" width="28" height="28" /><span>setlora</span></a>
+        <p>Invoice-aware batch payments with verifiable receipts, built on Portaldot.</p>
+        <p class="fine"><span data-network-name>Portaldot</span> · <span data-network-note>Not audited</span></p></div>
+      <nav aria-label="Product"><h2>Product</h2><a href="/app.html#pay">Start a payment</a><a href="/invoice.html">Send an invoice</a><a href="/proof.html">Verify a payment</a><a href="/native.html">Check a recipient</a><a href="/app.html#history">Payment history</a></nav>
+      <nav aria-label="Resources"><h2>Resources</h2><a href="/docs/getting-started/">Getting started</a><a href="/docs/send-payments/">Send payments</a><a href="/docs/signed-invoices/">Signed invoices</a><a href="/docs/troubleshooting/">Troubleshooting</a><a href="/docs/">All docs</a></nav>
+      <nav aria-label="Trust"><h2>Trust</h2><a href="/#security">Security</a><a href="/docs/security-and-limitations/">Limitations</a><a href="https://github.com/Alike001/setlora">Source code</a><a href="https://github.com/Alike001/setlora/blob/main/LICENSE">MIT licence</a></nav>
+      <nav aria-label="Community"><h2>Community</h2><a href="https://x.com/setlora_app">X (Twitter)</a><a href="https://github.com/Alike001/setlora/issues">Report an issue</a><a href="https://x.com/PortaldotL0">Portaldot</a></nav>
+    </div>
   </footer>
   <script type="module" src="/src/site.js"></script>
   <script type="module" src="/src/native-page.js"></script>
