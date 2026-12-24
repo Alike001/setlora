@@ -56,14 +56,18 @@
         </div>
         <section id="network-setup" class="network-setup" aria-labelledby="network-setup-title" tabindex="-1" hidden>
           <h2 id="network-setup-title">Add the network manually</h2>
-          <p>Automatic network addition is unavailable because complete official EVM gas-currency metadata has not been verified. This action makes no wallet request.</p>
           <ol>
-            <li>Get the current official EVM network settings from Portaldot's documentation or team, including the gas-currency name, symbol and decimals.</li>
-            <li>In your wallet's network settings, choose Add network manually and check every field against those settings.</li>
-            <li>Come back, select the network, then reconnect and review. Do not approve or pay as part of network setup.</li>
+            <li>In your wallet, open the network list and choose <strong>Add a custom network</strong>.</li>
+            <li>Enter the values below, exactly as shown. Leave the block explorer empty.</li>
+            <li>Save, select the network, then come back and reconnect. Nothing is approved or paid during setup.</li>
           </ol>
-          <p>Network: <strong data-network-name>Portaldot</strong><br>Chain ID: <code id="network-setup-chain"></code><br>EVM RPC: <code id="network-setup-rpc"></code></p>
-          <p>The payment token's decimals are not evidence of the gas currency's decimals.</p>
+          <dl class="setup-values">
+            <div><dt>Network name</dt><dd id="network-setup-name"></dd></div>
+            <div><dt>RPC URL</dt><dd><code id="network-setup-rpc"></code></dd></div>
+            <div><dt>Chain ID</dt><dd><code id="network-setup-chain"></code></dd></div>
+            <div><dt>Currency symbol</dt><dd id="network-setup-currency"></dd></div>
+          </dl>
+          <p class="fine">These are Portaldot's published network settings. Check them against Portaldot's own documentation if in doubt.</p>
         </section>
       </div>
 

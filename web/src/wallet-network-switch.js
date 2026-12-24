@@ -63,7 +63,7 @@ export function explainNetworkSwitchError(error) {
     kind: 'rejected', message: 'Network switch cancelled. Your payment is disabled. Use Switch to Portaldot V3 when you are ready.',
   };
   if (codes.includes('4902')) return {
-    kind: 'unknown-chain', message: 'Portaldot V3 is not installed in this wallet. Use Add Portaldot V3 Testnet for manual setup instructions.',
+    kind: 'unknown-chain', message: 'Portaldot V3 is not installed in this wallet. Use Add network to wallet to add it in one step.',
   };
   if (codes.includes('4200') || codes.includes('-32601')) return {
     kind: 'unsupported', message: 'This wallet does not support network switching from websites. Select Portaldot V3 manually in the selected wallet, then reconnect.',

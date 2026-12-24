@@ -6,10 +6,14 @@ const NETWORKS = {
     name: 'Portaldot V3 Testnet', chainId: 420420777n,
     rpc: 'https://test-evm-rpc-v3.portaldot.dev',
     token: '0x00001E6100000000000000000000000000010000', symbol: 'pUSD', decimals: 6, testnet: true,
+    // From Portaldot's KVM guide (network parameters table). The symbol is for wallet display only.
+    wallet: { chainName: 'PortaldotV3 Testnet', currency: { name: 'tPOTv3', symbol: 'tPOTv3', decimals: 18 } },
   },
   live: {
     name: 'Portaldot V3 Live', chainId: 780780777n,
     rpc: '', token: '', symbol: '', decimals: 0, testnet: false,
+    // Chain ID and RPC confirmed by the Portaldot team on 2026-12-24; EVM values use 18 decimals.
+    wallet: { chainName: 'PortaldotV3 Live', currency: { name: 'POT', symbol: 'POT', decimals: 18 } },
   },
 };
 const NATIVE_TOKEN = '0x0000000000000000000000000000000000000000';
@@ -47,6 +51,13 @@ export function batchCap({ maxTotal, asset }) {
 export function assertBatchCap(total, config) {
   const cap = batchCap(config);
   if (cap !== null && total > cap) throw new Error(`This batch is over the current limit of ${config.maxTotal} ${config.asset.symbol}. Split it into smaller batches.`);
+}
+
+// Exactly what an explicit "Add network" click asks the wallet to store. No block
+// explorer: Portaldot publishes none for its EVM side (its scanner is for native data).
+export function addChainParams(config) {
+  return { chainId: '0x' + config.chainId.toString(16), chainName: config.wallet.chainName,
+    nativeCurrency: { ...config.wallet.currency }, rpcUrls: [config.rpc] };
 }
 
 // Reasons a live build must be refused (used by vite.config.js and unit tests).

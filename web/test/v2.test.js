@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ethers } from 'ethers';
 import { parseReference, validateInvoices } from '../src/invoice.js';
 import { PROTOCOLS } from '../src/protocol.js';
-import { resolveConfig, liveConfigProblems, assertBatchCap } from '../src/config.js';
+import { resolveConfig, liveConfigProblems, assertBatchCap, addChainParams } from '../src/config.js';
 import { parseCsv } from '../src/csv.js';
 import { recoverySnapshot } from '../src/recovery.js';
 import { extractBatchFromReceipt } from '../src/public-proof.js';
@@ -103,4 +103,10 @@ test('display amounts are grouped and never rounded', async () => {
   assert.equal(formatAmount(1234567890123n, 6), '1,234,567.890123');
   assert.equal(formatAmount(10000n, 18), '0.00000000000001');
   assert.equal(formatAmount(0n, 6), '0.00');
+});
+test('add-network values are the published ones for each network', () => {
+  assert.deepEqual(addChainParams(resolveConfig({})), { chainId: '0x190f1ca9', chainName: 'PortaldotV3 Testnet',
+    nativeCurrency: { name: 'tPOTv3', symbol: 'tPOTv3', decimals: 18 }, rpcUrls: ['https://test-evm-rpc-v3.portaldot.dev'] });
+  const live = addChainParams(resolveConfig({ VITE_SETLORA_NETWORK: 'live', VITE_RPC_URL: 'https://live-evm-rpc-v3.portaldot.dev' }));
+  assert.deepEqual(live, { chainId: '0x2e89c4e9', chainName: 'PortaldotV3 Live', nativeCurrency: { name: 'POT', symbol: 'POT', decimals: 18 }, rpcUrls: ['https://live-evm-rpc-v3.portaldot.dev'] });
 });

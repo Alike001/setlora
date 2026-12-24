@@ -23,7 +23,11 @@ async (page) => {
           if(s.mode!=='noop'){s.chain=params[0].chainId;s.emit('chainChanged',s.chain);}
           s.pending=false;return null;
         }
-        throw new Error('Financial/add-chain method forbidden: '+method);
+        if(method==='wallet_addEthereumChain'){
+          if(s.addMode==='reject')throw Object.assign(new Error('User rejected'),{code:4001});
+          s.added=params[0];return null;
+        }
+        throw new Error('Financial method forbidden: '+method);
       },
       on:(event,fn)=>(s.listeners[event]??=new Set()).add(fn),
       removeListener:(event,fn)=>s.listeners[event]?.delete(fn),
@@ -96,9 +100,10 @@ async (page) => {
     }
     await p.evaluate(()=>window.__switch.mode=4902);await p.locator('#switch-network').click();await idle();
     check('Unknown chain offers Add action',await p.locator('#add-network').isVisible());
-    const beforeManual=await p.evaluate(()=>window.__switch.calls.length);await p.locator('#add-network').click();
-    check('Add action opens honest manual instructions without a wallet request',await p.locator('#network-setup').isVisible()&&await p.evaluate(n=>window.__switch.calls.length===n,beforeManual));
-    check('Manual settings show existing chain/RPC and disclose missing gas metadata',(await p.locator('#network-setup-chain').innerText()).includes('420420777')&&(await p.locator('#network-setup-rpc').innerText())==='https://test-evm-rpc-v3.portaldot.dev'&&(await p.locator('#network-setup').innerText()).includes('gas-currency'));
+    check('Unknown chain alone never asks the wallet to add it',await p.evaluate(()=>!window.__switch.calls.some(c=>c.method==='wallet_addEthereumChain')));
+    await p.evaluate(()=>window.__switch.addMode='reject');await p.locator('#add-network').click();await idle();
+    check('Declined add request shows manual instructions',await p.locator('#network-setup').isVisible()&&(await p.locator('#network-status').innerText()).includes('cancelled')&&await p.evaluate(()=>window.__switch.calls.filter(c=>c.method==='wallet_addEthereumChain').length===1));
+    check('Manual settings show the official values',(await p.locator('#network-setup-chain').innerText()).includes('420420777')&&(await p.locator('#network-setup-rpc').innerText())==='https://test-evm-rpc-v3.portaldot.dev'&&(await p.locator('#network-setup-currency').innerText()).includes('tPOTv3 (18 decimals)')&&(await p.locator('#network-setup-name').innerText())==='PortaldotV3 Testnet');
     const viewports=[];
     for(const width of[390,768,1440]){
       await p.setViewportSize({width,height:900});
@@ -108,6 +113,11 @@ async (page) => {
       await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
       const screenshot='.playwright-mcp/network-switch-'+width+'-'+Date.now()+'.png';await p.screenshot({path:screenshot,fullPage:true});viewports.push({width,scroll,rects,screenshot});
     }
+    await p.evaluate(()=>{window.__switch.addMode='ok';window.__switch.mode='success';});const switchesBeforeAdd=await count();
+    await p.locator('#add-network').click();await idle();
+    check('Add request carries exactly the official network values',await p.evaluate(()=>JSON.stringify(window.__switch.added)===JSON.stringify({chainId:'0x190f1ca9',chainName:'PortaldotV3 Testnet',nativeCurrency:{name:'tPOTv3',symbol:'tPOTv3',decimals:18},rpcUrls:['https://test-evm-rpc-v3.portaldot.dev']})));
+    check('After adding, the network is switched and payment stays disabled',await count()===switchesBeforeAdd+1&&await p.evaluate(()=>window.__switch.chain==='0x190f1ca9')&&(await p.locator('#network-status').innerText()).includes('V3 detected')&&await p.locator('#settle').isDisabled()&&await p.locator('#network-setup').isHidden());
+    check('Each explicit Add click made exactly one add request',await p.evaluate(()=>window.__switch.calls.filter(c=>c.method==='wallet_addEthereumChain').length===2));
     // Make a valid remembered connection; then reload on another chain.
     await p.evaluate(()=>{window.__switch.mode='success';window.__switch.account='0x1111111111111111111111111111111111111111';window.__switch.chain='0x190f1ca9';});await choose();
     await p.evaluate(()=>sessionStorage.setItem('test-switch-chain','0x1'));await p.reload();await idle();
@@ -146,7 +156,8 @@ async (page) => {
       check('New connection rechecks actual chain '+chain,chain==='0x1'?await p.locator('#switch-network').isVisible()&&await p.locator('#settle').isDisabled():await p.locator('#wallet-menu').isVisible()&&await p.locator('#switch-network').isHidden()&&await p.locator('#settle').isDisabled());
       check('New connection never automatically switches '+chain,await count()===switchesBefore&&await p.evaluate(()=>window.__switch.otherCalls.length===0));
     }
-    check('No add-chain, financial signature, or transaction request',await p.evaluate(()=>!window.__switch.calls.some(c=>/addEthereumChain|send|sign|approve/i.test(c.method))));
+    check('After reloads, nothing asks the wallet to add the network',await p.evaluate(()=>!window.__switch.calls.some(c=>c.method==='wallet_addEthereumChain')));
+    check('No financial signature or transaction request',await p.evaluate(()=>!window.__switch.calls.some(c=>/send|sign|approve/i.test(c.method))));
     check('No browser runtime errors',errors.length===0);
     return{assertions:results,viewports};
   }finally{await context.close();}

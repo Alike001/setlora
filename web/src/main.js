@@ -1,6 +1,6 @@
 import './product-shell.js';
 import { ethers } from 'ethers';
-import { CONFIG, assertBatchCap, RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX, NETWORK_NAME, IS_TESTNET, PROTOCOL, ASSET } from './config.js';
+import { CONFIG, addChainParams, assertBatchCap, RPC, CONTRACT_ADDRESS, CHAIN_ID, CHAIN_ID_HEX, NETWORK_NAME, IS_TESTNET, PROTOCOL, ASSET } from './config.js';
 import { validateInvoices, parseReference } from './invoice.js';
 import { PROTOCOLS } from './protocol.js';
 import { INBOX_KEY, decodeInvoice, assertPayable, addInvoiceRow, signedState, suspectedRenames, readSigned, saveSigned, dropSigned } from './signed-invoice.js';
@@ -1195,16 +1195,38 @@ async function switchNetworkClick() {
   }
 }
 $('switch-network').addEventListener('click', switchNetworkClick);
-$('add-network').addEventListener('click', () => {
-  if (busy || !networkChoice || !networkChainMissing) return;
-  // Complete official EVM gas-currency metadata is not verified. This action
-  // opens instructions only; it must never call wallet_addEthereumChain.
+function showManualNetworkSetup() {
   $('network-setup').hidden = false;
   $('add-network').setAttribute('aria-expanded', 'true');
   $('network-setup').focus();
+}
+// Only this click asks the wallet to store the network, with Portaldot's published
+// values. Adding never approves or pays anything; the wallet still asks the user.
+$('add-network').addEventListener('click', async () => {
+  if (busy || switchingNetwork || !networkChoice || !networkChainMissing) return;
+  const choice = networkChoice;
+  setBusy(true);
+  setMessage($('network-status'), 'Confirm adding the network in your wallet. This does not approve or pay anything.', 'warn');
+  let added = false;
+  try {
+    await choice.provider.request({ method: 'wallet_addEthereumChain', params: [addChainParams(CONFIG)] });
+    added = true;
+  } catch (error) {
+    const rejected = [error?.code, error?.info?.error?.code].some(c => c === 4001 || c === 'ACTION_REJECTED');
+    setMessage($('network-status'), rejected
+      ? 'Adding the network was cancelled. You can add it manually with the values below.'
+      : 'Your wallet could not add the network automatically. Add it manually with the values below.', 'warn');
+    showManualNetworkSetup();
+  } finally { setBusy(false); }
+  if (!added || networkChoice !== choice) return;
+  networkChainMissing = false; $('network-setup').hidden = true;
+  await switchNetworkClick();
 });
 $('network-setup-chain').textContent = `${CHAIN_ID} (${CHAIN_ID_HEX})`;
 $('network-setup-rpc').textContent = RPC;
+$('network-setup-currency').textContent = `${CONFIG.wallet.currency.symbol} (${CONFIG.wallet.currency.decimals} decimals)`;
+$('network-setup-name').textContent = CONFIG.wallet.chainName;
+$('add-network').textContent = 'Add network to wallet';
 $('connect').addEventListener('click', showWalletPicker);
 $('close-wallet-picker').addEventListener('click', () => $('wallet-picker').close());
 startWalletDiscovery(() => {
